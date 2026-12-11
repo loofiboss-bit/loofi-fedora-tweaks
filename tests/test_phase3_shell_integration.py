@@ -129,7 +129,7 @@ class TestPhase3MainWindowShell(unittest.TestCase):
     def test_standard_shell_is_flat_and_has_no_duplicate_chrome(self):
         window = self._build_window()
 
-        self.assertEqual(window.sidebar.topLevelItemCount(), 7)
+        self.assertEqual(window.sidebar.topLevelItemCount(), 8)
         self.assertEqual(
             window.sidebar.destination_ids(),
             (
@@ -138,11 +138,12 @@ class TestPhase3MainWindowShell(unittest.TestCase):
                 "install",
                 "update",
                 "fix",
+                "setup",
                 "activity",
             ),
         )
-        self.assertTrue(all(window.sidebar.topLevelItem(index).childCount() == 0 for index in range(6)))
-        tools = window.sidebar.topLevelItem(6)
+        self.assertTrue(all(window.sidebar.topLevelItem(index).childCount() == 0 for index in range(7)))
+        tools = window.sidebar.topLevelItem(7)
         self.assertEqual(tools.childCount(), 5)
         self.assertFalse(tools.isExpanded())
         self.assertEqual(tools.data(0, Qt.ItemDataRole.AccessibleTextRole), "Tools")
@@ -158,13 +159,13 @@ class TestPhase3MainWindowShell(unittest.TestCase):
     def test_unified_mode_keeps_specialist_tools_out_of_primary_navigation(self):
         window = self._build_window(mode=NavigationMode.ADVANCED)
 
-        self.assertEqual(window.sidebar.topLevelItemCount(), 7)
+        self.assertEqual(window.sidebar.topLevelItemCount(), 8)
         self.assertNotIn("advanced", window.sidebar.destination_ids())
 
         opened = window.switch_to_route("diagnostics:boot")
 
         self.assertTrue(opened)
-        self.assertEqual(window.sidebar.topLevelItemCount(), 7)
+        self.assertEqual(window.sidebar.topLevelItemCount(), 8)
 
     def test_mode_refresh_preserves_lazy_pages_and_six_primary_destinations(self):
         window = self._build_window(mode=NavigationMode.STANDARD)
@@ -175,12 +176,12 @@ class TestPhase3MainWindowShell(unittest.TestCase):
         load_calls_before = window._plugin_loader.load_builtin_widget.call_count
 
         window.apply_advanced_tools(True)
-        self.assertEqual(window.sidebar.topLevelItemCount(), 7)
+        self.assertEqual(window.sidebar.topLevelItemCount(), 8)
         self.assertNotIn("advanced", window.sidebar.destination_ids())
-        tools = window.sidebar.topLevelItem(6)
+        tools = window.sidebar.topLevelItem(7)
         self.assertTrue(tools.isExpanded())
         self.assertEqual(window.sidebar.destination_ids(), (
-            "overview", "tune", "install", "update", "fix", "activity",
+            "overview", "tune", "install", "update", "fix", "setup", "activity",
             "system", "storage", "network", "security", "logs",
         ))
         self.assertEqual(
@@ -190,9 +191,9 @@ class TestPhase3MainWindowShell(unittest.TestCase):
         self.assertEqual(window._plugin_loader.load_builtin_widget.call_count, load_calls_before)
 
         window.apply_advanced_tools(False)
-        self.assertEqual(window.sidebar.topLevelItemCount(), 7)
-        self.assertTrue(all(window.sidebar.topLevelItem(index).childCount() == 0 for index in range(6)))
-        tools = window.sidebar.topLevelItem(6)
+        self.assertEqual(window.sidebar.topLevelItemCount(), 8)
+        self.assertTrue(all(window.sidebar.topLevelItem(index).childCount() == 0 for index in range(7)))
+        tools = window.sidebar.topLevelItem(7)
         self.assertEqual(tools.childCount(), 5)
         self.assertFalse(tools.isExpanded())
         self.assertEqual(tools.data(0, Qt.ItemDataRole.AccessibleTextRole), "Tools")

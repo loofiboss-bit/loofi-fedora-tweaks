@@ -48,6 +48,96 @@ class TestMaintenanceTrendAnalyzer(unittest.TestCase):
 
         self.assertEqual(summary.worsening, ["failed-services"])
 
+    def test_system_check_snapshot_never_resolves_daily_maintenance_issues(self):
+        one = _fp("failed-service:one")
+        sc_snapshot = HealthSnapshot(
+            timestamp=2.0,
+            app_version="37.1.0",
+            app_codename="Nexus",
+            fedora_target="45",
+            atomic=False,
+            daily_maintenance={"cards": [], "system_check": {"state": "completed", "findings": []}},
+            action_center_summary={},
+            problem_fingerprints=[],
+            producer="system_check",
+            snapshot_status="complete",
+        )
+        summary = MaintenanceTrendAnalyzer([_snapshot(1.0, [one]), sc_snapshot]).analyze()
+
+        self.assertEqual(summary.skipped_snapshot_count, 1)
+        self.assertEqual(summary.resolved, [])
+        self.assertEqual([item.id for item in summary.new], ["failed-service:one"])
+
+    def test_error_or_unsupported_card_marks_missing_fingerprint_unverified_not_resolved(self):
+        one = _fp("failed-service:one")
+        for bad_state in ("error", "unsupported", "blocked", "partial", "unknown"):
+            summary = MaintenanceTrendAnalyzer([
+                _snapshot(1.0, [one], state="warning"),
+                _snapshot(2.0, [], state=bad_state),
+            ]).analyze()
+            self.assertEqual(summary.resolved, [], f"state={bad_state} must not mark resolved")
+            self.assertEqual([item.id for item in summary.unverified], ["failed-service:one"])
+
+    def test_collection_errors_prevent_false_resolution(self):
+        one = _fp("failed-service:one")
+        broken_latest = HealthSnapshot(
+            timestamp=2.0,
+            app_version="37.1.0",
+            app_codename="Nexus",
+            fedora_target="45",
+            atomic=False,
+            daily_maintenance={"cards": [{"id": "failed-services", "state": "success"}]},
+            action_center_summary={},
+            problem_fingerprints=[],
+            collection_errors=["probe timed out"],
+            snapshot_status="partial",
+        )
+        summary = MaintenanceTrendAnalyzer([_snapshot(1.0, [one]), broken_latest]).analyze()
+
+        self.assertEqual(summary.resolved, [])
+        self.assertEqual([item.id for item in summary.unverified], ["failed-service:one"])
+
+    def test_missing_card_in_latest_snapshot_marks_unverified(self):
+        one = _fp("failed-service:one")
+        incomplete_latest = HealthSnapshot(
+            timestamp=2.0,
+            app_version="37.1.0",
+            app_codename="Nexus",
+            fedora_target="45",
+            atomic=False,
+            daily_maintenance={"cards": [{"id": "disk-usage", "state": "success"}]},
+            action_center_summary={},
+            problem_fingerprints=[],
+        )
+        summary = MaintenanceTrendAnalyzer([_snapshot(1.0, [one]), incomplete_latest]).analyze()
+
+        self.assertEqual(summary.resolved, [])
+        self.assertEqual([item.id for item in summary.unverified], ["failed-service:one"])
+
+    def test_success_to_unsupported_is_not_worsening(self):
+        summary = MaintenanceTrendAnalyzer([
+            _snapshot(1.0, [], state="success"),
+            _snapshot(2.0, [], state="unsupported"),
+        ]).analyze()
+
+        self.assertEqual(summary.worsening, [])
+
+    def test_error_reason_code_blocks_resolution(self):
+        one = _fp("failed-service:one")
+        errored = HealthSnapshot(
+            timestamp=2.0,
+            app_version="37.1.0",
+            app_codename="Nexus",
+            fedora_target="45",
+            atomic=False,
+            daily_maintenance={"cards": [{"id": "failed-services", "state": "success", "error_reason_code": "probe-timeout"}]},
+            action_center_summary={},
+            problem_fingerprints=[],
+        )
+        summary = MaintenanceTrendAnalyzer([_snapshot(1.0, [one]), errored]).analyze()
+        self.assertEqual(summary.resolved, [])
+        self.assertEqual([item.id for item in summary.unverified], ["failed-service:one"])
+
 
 if __name__ == "__main__":
     unittest.main()

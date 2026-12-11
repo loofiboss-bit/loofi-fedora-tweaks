@@ -20,7 +20,6 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFont, QIcon, QPixmap
 from PyQt6.QtWidgets import QApplication, QGroupBox, QWidget
 
-from core.home import HomeSummary
 from core.workflows import ReclaimAnalysisService
 from ui.design.theme_manager import ThemeManager
 from ui.maintenance_action_center import (
@@ -33,43 +32,10 @@ from ui.settings_tab import SettingsTab
 from ui.troubleshoot_widget import TroubleshootWidget
 
 
-def _empty_home_summary(*, data_state: str = "empty") -> HomeSummary:
-    return HomeSummary(
-        overall_state="unknown",
-        data_state=data_state,
-        summary=(
-            "No saved system status exists yet."
-            if data_state == "empty"
-            else "Some saved status sources could not be read."
-        ),
-        generated_at=datetime.now(timezone.utc),
-        primary_recommendation=None,
-        attention_items=(),
-        common_tasks=(),
-        recent_change=None,
-        source_errors=("saved status failed",) if data_state == "error" else (),
-        status_items=(),
-        freshness_state="unavailable",
-    )
-
-
 class TestPhase3HomeAndTroubleshoot(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.app = QApplication.instance() or QApplication([])
-
-    def test_home_keeps_the_four_utility_jobs_visible(self):
-        from core.home.service import _COMMON_TASKS
-
-        self.assertEqual(
-            [task.id for task in _COMMON_TASKS],
-            [
-                "updates",
-                "applications",
-                "tune",
-                "troubleshoot",
-            ],
-        )
 
     def test_troubleshoot_starts_from_thirteen_plain_language_symptoms(self):
         widget = TroubleshootWidget(history=SimpleNamespace(latest=lambda: (None, "")))
@@ -93,6 +59,9 @@ class TestPhase3HomeAndTroubleshoot(unittest.TestCase):
                 "Keyboard or touchpad problem",
                 "Printer or print queue problem",
                 "The system feels slow",
+                "Slow startup or boot",
+                "Graphics or KDE Plasma problem",
+                "Problem after update or setting change",
                 "Storage is full",
                 "Something else",
             ],

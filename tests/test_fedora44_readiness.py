@@ -20,6 +20,7 @@ from core.diagnostics.fedora44_readiness import (
     TARGETS,
 )
 from core.diagnostics.readiness_actions import ReadinessActionService
+from core.fedora_release_policy import FEDORA_RELEASE_POLICY
 from core.executor.action_result import ActionResult
 from core.export.support_bundle_v3 import SupportBundleV3
 from core.export.support_bundle_v5 import SupportBundleV5
@@ -99,27 +100,26 @@ class TestFedoraVersionReadiness(unittest.TestCase):
         check = Fedora44Readiness._fedora_version_check({})
         self.assertEqual(check.status, "error")
 
-    def test_release_targets_include_fedora45_preview(self):
-        target = TARGETS["45-preview"]
+    def test_release_targets_include_preview_profile(self):
+        target = TARGETS[FEDORA_RELEASE_POLICY.preview_target]
         self.assertFalse(target.supported)
         self.assertTrue(target.preview)
-        self.assertEqual(target.final_target, "2026-10-20")
         self.assertEqual(target.status_label, "Preview planning profile")
         self.assertTrue(target.important_changes)
         self.assertTrue(target.known_risks)
 
-    def test_fedora44_remains_default_supported_target(self):
-        self.assertEqual(ReleaseReadiness.TARGET_KEY, "44")
-        self.assertEqual(ReadinessActionService.DEFAULT_TARGET, "44")
+    def test_fedora45_is_default_supported_target(self):
+        self.assertEqual(ReleaseReadiness.TARGET_KEY, FEDORA_RELEASE_POLICY.stable_target)
+        self.assertEqual(ReadinessActionService.DEFAULT_TARGET, FEDORA_RELEASE_POLICY.stable_target)
         default_target = ReleaseReadiness.get_target(ReleaseReadiness.TARGET_KEY)
-        self.assertEqual(default_target.key, "44")
+        self.assertEqual(default_target.key, "45")
         self.assertTrue(default_target.supported)
         self.assertFalse(default_target.preview)
 
-    def test_fedora45_preview_accepts_fedora44_context(self):
+    def test_preview_target_accepts_previous_stable_context(self):
         check = ReleaseReadiness._fedora_version_check(
-            {"ID": "fedora", "VERSION_ID": "44", "PRETTY_NAME": "Fedora Linux 44 (KDE Plasma)"},
-            TARGETS["45-preview"],
+            {"ID": "fedora", "VERSION_ID": "45", "PRETTY_NAME": "Fedora Linux 45 (KDE Plasma)"},
+            TARGETS[FEDORA_RELEASE_POLICY.preview_target],
         )
         self.assertEqual(check.status, "info")
         self.assertIn("preview", check.beginner_guidance.lower())
@@ -191,8 +191,8 @@ class TestFedoraVersionReadiness(unittest.TestCase):
             )
 
         report = ReleaseReadiness.run()
-        self.assertEqual(report.target_metadata.key, "44")
-        self.assertEqual(report.target, "Fedora 44")
+        self.assertEqual(report.target_metadata.key, FEDORA_RELEASE_POLICY.stable_target)
+        self.assertEqual(report.target, f"Fedora {FEDORA_RELEASE_POLICY.stable_release}")
         self.assertNotEqual(report.status, "preview")
 
     @patch.object(SystemManager, "get_platform_profile", return_value=_passing_profile())
@@ -235,10 +235,10 @@ class TestFedoraVersionReadiness(unittest.TestCase):
                 beginner_guidance="ok",
             )
 
-        report = ReleaseReadiness.run("45-preview", mode="upgrade-plan")
+        report = ReleaseReadiness.run(FEDORA_RELEASE_POLICY.preview_target, mode="upgrade-plan")
         self.assertEqual(report.mode, "upgrade-plan")
         self.assertEqual(report.status, "preview")
-        self.assertEqual(report.target_metadata.key, "45-preview")
+        self.assertEqual(report.target_metadata.key, FEDORA_RELEASE_POLICY.preview_target)
         mock_f45.assert_called_once()
 
 
@@ -459,35 +459,37 @@ class TestReadinessCLI(unittest.TestCase):
     @patch("builtins.print")
     def test_cli_readiness_preview_json_exits_zero(self, mock_print, mock_run):
         cli_mod._json_output = True
+        preview_key = FEDORA_RELEASE_POLICY.preview_target
         mock_run.return_value = Fedora44ReadinessReport(
-            target="Fedora KDE 45 Preview",
+            target="Fedora KDE 46 Preview",
             generated_at=1.0,
             score=75,
             status="preview",
             summary="preview",
             checks=[],
-            target_metadata=TARGETS["45-preview"],
+            target_metadata=TARGETS[preview_key],
         )
-        result = cli_mod.cmd_readiness(MagicMock(target="45-preview", advanced=True))
+        result = cli_mod.cmd_readiness(MagicMock(target=preview_key, advanced=True))
         self.assertEqual(result, 0)
         payload = json.loads(mock_print.call_args.args[0])
-        self.assertEqual(payload["target_metadata"]["key"], "45-preview")
+        self.assertEqual(payload["target_metadata"]["key"], preview_key)
 
     @patch("core.diagnostics.release_readiness.ReleaseReadiness.run")
     @patch("builtins.print")
     def test_cli_readiness_plan_json(self, mock_print, mock_run):
         cli_mod._json_output = True
+        preview_key = FEDORA_RELEASE_POLICY.preview_target
         mock_run.return_value = Fedora44ReadinessReport(
-            target="Fedora KDE 45 Preview",
+            target="Fedora KDE 46 Preview",
             generated_at=1.0,
             score=75,
             status="preview",
             summary="preview",
             checks=[],
-            target_metadata=TARGETS["45-preview"],
+            target_metadata=TARGETS[preview_key],
             mode="upgrade-plan",
         )
-        result = cli_mod.cmd_readiness(MagicMock(readiness_action="plan", target="45-preview"))
+        result = cli_mod.cmd_readiness(MagicMock(readiness_action="plan", target=preview_key))
         self.assertEqual(result, 0)
         payload = json.loads(mock_print.call_args.args[0])
         self.assertEqual(payload["mode"], "upgrade-plan")
@@ -497,13 +499,14 @@ class TestReadinessCLI(unittest.TestCase):
     @patch("builtins.print")
     def test_cli_readiness_explain_json(self, mock_print, mock_explain):
         cli_mod._json_output = True
+        preview_key = FEDORA_RELEASE_POLICY.preview_target
         mock_explain.return_value = {
-            "target": "Fedora KDE 45 Preview",
+            "target": "Fedora KDE 46 Preview",
             "check": {"id": "fedora45-podman6", "title": "Podman 6"},
-            "target_metadata": TARGETS["45-preview"].to_dict(),
+            "target_metadata": TARGETS[preview_key].to_dict(),
         }
         result = cli_mod.cmd_readiness(
-            MagicMock(readiness_action="explain", action_id="fedora45-podman6", target="45-preview")
+            MagicMock(readiness_action="explain", action_id="fedora45-podman6", target=preview_key)
         )
         self.assertEqual(result, 0)
         payload = json.loads(mock_print.call_args.args[0])
@@ -656,7 +659,9 @@ class TestReadinessActions(unittest.TestCase):
             executor=executor,
         )
         self.assertTrue(result.preview)
-        orchestrator_cls.return_value.plan.assert_called_once_with("dnf-clean-all", target="44")
+        orchestrator_cls.return_value.plan.assert_called_once_with(
+            "dnf-clean-all", target=FEDORA_RELEASE_POLICY.stable_target
+        )
         orchestrator_cls.return_value.preview.assert_called_once_with("plan-1")
         executor.preview.assert_not_called()
         executor.execute.assert_not_called()
@@ -738,7 +743,9 @@ class TestReadinessActions(unittest.TestCase):
             executor=executor,
         )
         self.assertTrue(result.success)
-        orchestrator_cls.return_value.plan.assert_called_once_with("dnf-clean-all", target="44")
+        orchestrator_cls.return_value.plan.assert_called_once_with(
+            "dnf-clean-all", target=FEDORA_RELEASE_POLICY.stable_target
+        )
         orchestrator_cls.return_value.apply.assert_not_called()
         self.assertTrue(result.data["deprecated_confirm_ignored"])
         executor.execute.assert_not_called()

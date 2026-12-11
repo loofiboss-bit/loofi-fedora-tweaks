@@ -137,10 +137,19 @@ class MainWindowInteractionMixin:
             from utils.quick_actions_config import QuickActionsConfig
 
             context = getattr(self, "_navigation_context", NavigationContext())
-            model = GlobalSearchModel(
-                context,
-                configured_quick_actions=QuickActionsConfig.get_actions(),
-            )
+            configured_actions = QuickActionsConfig.get_actions()
+            cache_key = (context, tuple(configured_actions or ()))
+            cached_key = getattr(self, "_cached_search_key", None)
+            cached_model = getattr(self, "_cached_search_model", None)
+            if cached_model is not None and cached_key == cache_key:
+                model = cached_model
+            else:
+                model = GlobalSearchModel(
+                    context,
+                    configured_quick_actions=configured_actions,
+                )
+                self._cached_search_key = cache_key
+                self._cached_search_model = model
             dialog = GlobalSearchDialog(
                 model,
                 self._activate_global_search_result,
@@ -358,14 +367,9 @@ class MainWindowInteractionMixin:
                 standard_pixmaps.SP_ArrowLeft,
             )
         )
-        self._sidebar_toggle.setText("" if collapsed else self.tr("Collapse"))
         tool_button_style = getattr(Qt, "ToolButtonStyle", None)
         if tool_button_style is not None:
-            self._sidebar_toggle.setToolButtonStyle(
-                tool_button_style.ToolButtonIconOnly
-                if collapsed
-                else tool_button_style.ToolButtonTextBesideIcon
-            )
+            self._sidebar_toggle.setToolButtonStyle(tool_button_style.ToolButtonIconOnly)
         self._sidebar_toggle.setText("")
         self._sidebar_toggle.setFixedWidth(36)
         style = self.style()

@@ -1,5 +1,23 @@
 # Roadmap
 
+## v37.1.0 Nexus — published
+
+Published on 2026-12-11 from `master` commit `fbd5f49` (tag `v37.1.0`, [GitHub Release](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v37.1.0), [COPR build 11476727](https://copr.fedorainfracloud.org/coprs/loofitheboss/loofi-fedora-tweaks/build/11476727/)) for **`fedora-44-x86_64`** and **`fedora-45-x86_64`**. See [v37.1.0 release notes](docs/releases/RELEASE-NOTES-v37.1.0.md) and [publication evidence](docs/reports/V37.1.0_RELEASE_PUBLICATION.md).
+
+**v37.1.0 Nexus** transforms Loofi Fedora Tweaks from a collection of standalone system utilities into a cohesive, context-aware Fedora 45 / KDE Plasma 6 control center while preserving the Epoch-1 versioning scheme (`v37.1.0` preserves historical pre-epoch tags `v37.0.0`–`v50.0.0` untouched):
+
+1. **Foundation, Reliability & Architecture Consolidation:** Promoted `FedoraReleasePolicy.fedora45_qualified()` as the runtime default (`44` & `45` supported, `46-preview` preview), fixed `MaintenanceTrendAnalyzer` incomplete-snapshot false resolution, introduced a unified read-only `SystemContextService`, and deleted dead legacy UI/diagnostic modules (`core/home/*`, Atlas v4 wizards, `HealthScoreManager`, `SmartLogViewer`).
+2. **Security, Action Center Hardening & Performance:** Enforced AST `direct-pkexec` boundary checks, replaced predictable `/tmp` audit fallbacks with `0700` private temp directories, hardened `ActionPlanStore` retention/pinning and interrupted-run observation, cached `get_platform_profile()` and maintenance reads, guarded suspended NVIDIA dGPUs, parallelized tweak snapshots, and `LC_ALL=C`-hardened system probes.
+3. **Local Deterministic System Insights:** Added `InsightsEngine` (`core/insights/`) and `loofi-fedora-tweaks insights [--json]` surfacing prioritized, explainable recommendations with explicit evidence, freshness, benefit, and non-dismissed state without external AI or background daemons.
+4. **Blueprint 2.0 (Configuration Intelligence):** Preserved 100% `loofi.setup/v1` compatibility while adding opt-in `loofi.setup/v2`, local library v2 version lineage and active drift references, side-by-side configuration diffs, external-change drift attribution, RPM-vs-Flatpak conflict detection, selective restore planning, and `setup diff|drift|history|export` CLI commands.
+5. **Smart Troubleshooting & Fedora 45 / Plasma 6 Platform Updates:** Updated KWin scripting to Plasma 6 APIs, added `plasma-login-manager` and Fedora 45 DNF5 repo path support, fixed `kscreen-doctor --json`, hybrid GPU sysfs detection, NVMe/Btrfs probes, and added subsystem-matched non-causal correlation alongside `graphics_plasma_problem` and `post_change_regression` troubleshooting profiles.
+6. **Unified Everyday UI/UX & Localization Foundation:** Promoted **Blueprint** to a primary Everyday sidebar destination (7 items), upgraded `Overview` with explainable insight rows, added 1-click **System Check & Trends** navigation from `Health`, unlocked `I18nManager` + `QTranslator` in `Settings`, and shipped compiled Swedish (`sv.qm`) translations alongside the English source catalog.
+
+### Post-v37.1.0 Focus
+
+- **Optional live Fedora 45 VM matrix:** Execute `python3 -m e2e.vm test-full --fedora-release 45 --reboot-check` on a host meeting memory/disk requirements to add end-to-end guest artifacts alongside host/CI verification.
+- **Native physical desktop / AT-SPI validation:** Verify live KDE Plasma 6 Wayland, GNOME Wayland, and Orca screen-reader sessions on Fedora 45 hardware.
+
 ## Strategic Direction (v36.2.0 Blueprint) — KDE Plasma & Fedora 45 Focus
 
 Stages 1–6 of the post-v36.1.0 strategic development plan prioritized **KDE Plasma 6 and Fedora 45** alongside Fedora 44 compatibility and Action Center verification guarantees, and are shipped in **[v36.2.0 Blueprint](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v36.2.0)**:

@@ -1,19 +1,16 @@
-# English source strings
+# Translation Bundles (`en` and `sv`)
 
-Loofi Fedora Tweaks ships an English-only interface. This directory retains
-the Qt Linguist source catalog as a partial record of English UI strings; it
-is not a complete extraction of the current interface, an accessibility check,
-or evidence that the product is ready for translation.
+Loofi Fedora Tweaks ships English (`en`) as its source language and Swedish (`sv`) as its first compiled translation bundle (`sv.qm`), covering the Everyday user workflow (`Overview`, `Tweaks`, `Apps`, `Updates`, `Health`, `Blueprint`, `Activity`, and `Settings`) with clean English fallback for deeper `Tools` surfaces.
 
-## Files
+## Building `.qm` Bundles
 
-- `en.ts` - partial English source-string inventory
+```bash
+python3 scripts/build_translations.py
+```
 
-The application does not load system-locale translations and does not package
-non-English catalogs. `python3 scripts/check_translation_inventory.py --check`
-keeps remaining source locators valid; a future localization effort still needs
-to extract current `self.tr()` strings, preserve placeholders and plurals, add
-translator loading and packaging, and validate translations with reviewers.
-Long-text UI validation uses English stress strings.
+This invokes `lrelease-qt6` (or `lrelease`) to compile non-English `.ts` files into binary `.qm` bundles loaded by `utils/i18n.py` (`I18nManager.set_locale()`).
 
-Do not add or compile another locale without an explicit product-scope change.
+## Verification
+
+- `python3 scripts/check_translation_inventory.py --check` validates `en.ts` locators.
+- `tests/test_i18n.py` verifies `I18nManager` locale selection (`en`, `sv`, `system`), real `QTranslator` loading of `sv.qm`, placeholder parity, and unsupported-locale rejection.

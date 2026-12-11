@@ -27,7 +27,8 @@ class TestReleaseTargets:
         targets = ReleaseReadiness.list_targets()
         target_keys = {t.key for t in targets}
         assert "44" in target_keys
-        assert "45-preview" in target_keys
+        assert "45" in target_keys
+        assert "46-preview" in target_keys
 
     def test_stable_target_metadata(self):
         target = ReleaseReadiness.get_target(
@@ -36,14 +37,14 @@ class TestReleaseTargets:
         assert target.key == FEDORA_RELEASE_POLICY.stable_target
         assert target.supported is True
         assert target.preview is False
-        assert target.fedora_version == "44"
+        assert target.fedora_version == "45"
 
     def test_preview_target_metadata(self):
-        target = ReleaseReadiness.get_target("45-preview")
-        assert target.key == "45-preview"
+        target = ReleaseReadiness.get_target(FEDORA_RELEASE_POLICY.preview_target)
+        assert target.key == "46-preview"
         assert target.supported is False
         assert target.preview is True
-        assert target.fedora_version == "45"
+        assert target.fedora_version == "46"
 
     def test_fedora45_qualified_policy_and_stable_target(self):
         from core.fedora_release_policy import FedoraReleasePolicy

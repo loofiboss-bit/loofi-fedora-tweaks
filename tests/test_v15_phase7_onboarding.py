@@ -42,7 +42,7 @@ class TestWelcomeSystemSummary(unittest.TestCase):
 
     def test_atomic_fedora_45_is_preview_and_staged(self):
         summary = collect_welcome_system_summary(
-            release={"PRETTY_NAME": "Fedora Kinoite 45", "VERSION_ID": "45", "VARIANT": "Kinoite"},
+            release={"PRETTY_NAME": "Fedora Kinoite 46", "VERSION_ID": "46", "VARIANT": "Kinoite"},
             atomic=True,
         )
         self.assertEqual(summary.package_manager, "rpm-ostree")
@@ -53,7 +53,7 @@ class TestWelcomeSystemSummary(unittest.TestCase):
 
     def test_fedora_43_and_unknown_releases_use_central_policy(self):
         supported = collect_welcome_system_summary(
-            release={"VERSION_ID": "43", "VARIANT": "Workstation"}, atomic=False
+            release={"VERSION_ID": "45", "VARIANT": "Workstation"}, atomic=False
         )
         unknown = collect_welcome_system_summary(
             release={"VARIANT": "Workstation"}, atomic=False

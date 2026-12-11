@@ -362,19 +362,26 @@ def _history_views(
     snapshots: Iterable[HealthSnapshot],
     limit: int,
 ) -> tuple[HistoryView, ...]:
-    previous: frozenset[str] = frozenset()
+    previous_by_source: dict[str, frozenset[str]] = {}
     history: list[HistoryView] = []
     for snapshot in sorted(snapshots, key=lambda item: item.timestamp):
         payload = _system_check_payload(snapshot)
+        source = "system-check" if payload is not None else "health-snapshot"
+        state = str(payload.get("state", "recorded")) if payload else str(getattr(snapshot, "snapshot_status", "recorded"))
+        previous = previous_by_source.get(source, frozenset())
         current = _snapshot_fingerprints(snapshot)
         new = current - previous
         recurring = current & previous
-        resolved = previous - current
+        complete = (
+            (payload is not None and state == "completed" and not payload.get("source_errors"))
+            or (payload is None and not getattr(snapshot, "collection_errors", ()) and state in {"complete", "recorded"})
+        )
+        resolved = (previous - current) if complete else frozenset()
         history.append(
             HistoryView(
                 timestamp=float(snapshot.timestamp),
-                source="system-check" if payload is not None else "health-snapshot",
-                state=str(payload.get("state", "recorded")) if payload else "recorded",
+                source=source,
+                state=state,
                 check_id=str(payload.get("check_id", "")) if payload else "",
                 finding_count=len(current),
                 new_count=len(new),
@@ -382,5 +389,8 @@ def _history_views(
                 resolved_count=len(resolved),
             )
         )
-        previous = current
+        if complete:
+            previous_by_source[source] = current
+        else:
+            previous_by_source[source] = previous | current
     return tuple(reversed(history[-max(1, int(limit)) :]))

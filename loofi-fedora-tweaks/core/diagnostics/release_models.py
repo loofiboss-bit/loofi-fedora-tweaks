@@ -78,11 +78,69 @@ class ReleaseTarget:
         }
 
 
+_FEDORA45_IMPORTANT_CHANGES = (
+    ReleaseChange(
+        "repo-configs-usr",
+        "Packaged repository configs move to /usr",
+        "Fedora 45 relocates packaged RPM repository configuration data from /etc to /usr.",
+        "medium",
+        "https://fedoraproject.org/wiki/Releases/45/ChangeSet",
+    ),
+    ReleaseChange(
+        "python-315",
+        "Python 3.15 and Setuptools changes",
+        "Fedora 45 includes Python 3.15 and Setuptools 82+ compatibility work that can affect tools using removed legacy APIs.",
+        "medium",
+        "https://fedoraproject.org/wiki/Changes/Python3.15",
+    ),
+    ReleaseChange(
+        "networkmanager-ipv6-mostly",
+        "IPv6-mostly NetworkManager support",
+        "NetworkManager gains default support for IPv6-mostly networks.",
+        "low",
+        "https://fedoraproject.org/wiki/Releases/45/ChangeSet",
+    ),
+    ReleaseChange(
+        "podman-6",
+        "Podman 6",
+        "Podman 6 brings CLI/API changes and removes some deprecated container networking/storage components.",
+        "medium",
+        "https://fedoraproject.org/wiki/Releases/45/ChangeSet",
+    ),
+    ReleaseChange(
+        "atomic-flatpak-filtering",
+        "Atomic Flatpak filtering",
+        "Atomic Desktop images may filter Fedora Flatpaks and enable a verified Flathub subset by default.",
+        "low",
+        "https://fedoraproject.org/wiki/Releases/45/ChangeSet",
+    ),
+)
+
+_FEDORA45_KNOWN_RISKS = (
+    ReleaseChange(
+        "third-party-repos",
+        "Third-party repositories need review",
+        "COPR, vendor, and RPM Fusion repositories can lag major release changes and should be audited before upgrade.",
+        "medium",
+    ),
+    ReleaseChange(
+        "rpm-openssl-compat",
+        "RPM/OpenSSL compatibility should be checked",
+        "RPM and OpenSSL stack changes can expose stale package metadata, signatures, or certificate assumptions.",
+        "medium",
+    ),
+)
+
+_FEDORA45_DOCS_LINKS = (
+    "https://fedoraproject.org/wiki/Releases/45/ChangeSet",
+    "https://fedoraproject.org/wiki/Changes/Python3.15",
+)
+
 TARGETS: Dict[str, ReleaseTarget] = {
-    FEDORA_RELEASE_POLICY.stable_target: ReleaseTarget(
-        key=FEDORA_RELEASE_POLICY.stable_target,
-        label=f"Fedora {FEDORA_RELEASE_POLICY.stable_release}",
-        fedora_version=FEDORA_RELEASE_POLICY.stable_release,
+    "44": ReleaseTarget(
+        key="44",
+        label="Fedora 44",
+        fedora_version="44",
         supported=True,
         compatible_versions=("43",),
         status_label="Supported baseline",
@@ -118,92 +176,45 @@ TARGETS: Dict[str, ReleaseTarget] = {
             "https://fedoramagazine.org/announcing-fedora-linux-44/",
         ),
     ),
+    "45": ReleaseTarget(
+        key="45",
+        label="Fedora 45",
+        fedora_version="45",
+        supported=True,
+        preview=False,
+        compatible_versions=("44",),
+        min_plasma=(6, 2),
+        min_qt=(6, 8),
+        status_label="Supported baseline",
+        release_phase="stable",
+        upgrade_from=("44",),
+        important_changes=_FEDORA45_IMPORTANT_CHANGES,
+        known_risks=_FEDORA45_KNOWN_RISKS,
+        docs_links=_FEDORA45_DOCS_LINKS,
+    ),
     FEDORA_RELEASE_POLICY.preview_target: ReleaseTarget(
         key=FEDORA_RELEASE_POLICY.preview_target,
         label=f"Fedora {FEDORA_RELEASE_POLICY.preview_release} Preview",
         fedora_version=FEDORA_RELEASE_POLICY.preview_release,
         supported=False,
         preview=True,
-        compatible_versions=("44",),
-        beta_target="2026-09-15",
-        final_target="2026-10-20",
+        compatible_versions=("45",),
         status_label="Preview planning profile",
         release_phase="preview",
-        upgrade_from=("44",),
+        upgrade_from=("45",),
         important_changes=(
             ReleaseChange(
-                "repo-configs-usr",
-                "Packaged repository configs move to /usr",
-                "Fedora 45 plans to relocate packaged RPM repository configuration data from /etc to /usr.",
+                "third-party-compat",
+                "Early preview repository compatibility",
+                "Preview releases regularly change library ABIs and package metadata before branch freeze.",
                 "medium",
-                "https://fedoraproject.org/wiki/Releases/45/ChangeSet",
-            ),
-            ReleaseChange(
-                "python-315",
-                "Python 3.15 and Setuptools changes",
-                "Fedora 45 includes Python 3.15 planning and Setuptools 82+ compatibility work that can affect tools using removed legacy APIs.",
-                "medium",
-                "https://fedoraproject.org/wiki/Changes/Python3.15",
-            ),
-            ReleaseChange(
-                "networkmanager-ipv6-mostly",
-                "IPv6-mostly NetworkManager support",
-                "NetworkManager gains default support for IPv6-mostly networks.",
-                "low",
-                "https://fedoraproject.org/wiki/Releases/45/ChangeSet",
-            ),
-            ReleaseChange(
-                "podman-6",
-                "Podman 6",
-                "Podman 6 brings CLI/API changes and removes some deprecated container networking/storage components.",
-                "medium",
-                "https://fedoraproject.org/wiki/Releases/45/ChangeSet",
-            ),
-            ReleaseChange(
-                "atomic-flatpak-filtering",
-                "Atomic Flatpak filtering",
-                "Atomic Desktop images may filter Fedora Flatpaks and enable a verified Flathub subset by default.",
-                "low",
-                "https://fedoraproject.org/wiki/Releases/45/ChangeSet",
+                "https://fedoraproject.org/wiki/Releases/46/ChangeSet",
             ),
         ),
-        known_risks=(
-            ReleaseChange(
-                "third-party-repos",
-                "Third-party repositories need review",
-                "COPR, vendor, and RPM Fusion repositories can lag major release changes and should be audited before upgrade.",
-                "medium",
-            ),
-            ReleaseChange(
-                "rpm-openssl-compat",
-                "RPM/OpenSSL compatibility should be checked",
-                "RPM and OpenSSL stack changes can expose stale package metadata, signatures, or certificate assumptions.",
-                "medium",
-            ),
-        ),
-        docs_links=(
-            "https://fedoraproject.org/wiki/Releases/45/ChangeSet",
-            "https://fedoraproject.org/wiki/Changes/Python3.15",
-        ),
+        known_risks=_FEDORA45_KNOWN_RISKS,
+        docs_links=("https://fedoraproject.org/wiki/Releases/46/ChangeSet",),
     ),
 }
-
-TARGETS["45"] = ReleaseTarget(
-    key="45",
-    label="Fedora 45",
-    fedora_version="45",
-    supported=True,
-    preview=False,
-    compatible_versions=("44",),
-    min_plasma=(6, 2),
-    min_qt=(6, 8),
-    status_label="Supported target",
-    release_phase="stable",
-    upgrade_from=("44",),
-    important_changes=TARGETS[FEDORA_RELEASE_POLICY.preview_target].important_changes,
-    known_risks=TARGETS[FEDORA_RELEASE_POLICY.preview_target].known_risks,
-    docs_links=TARGETS[FEDORA_RELEASE_POLICY.preview_target].docs_links,
-)
 
 
 @dataclass

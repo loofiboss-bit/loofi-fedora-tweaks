@@ -626,9 +626,9 @@ class MainWindow(
 
     def _start_follow_up_system_check(self, _context=None) -> None:
         """Start collection only after the user's explicit Check again action."""
-        if not self.switch_to_route("atlas_dashboard"):
+        if not self.switch_to_route("maintenance:health-timeline"):
             return
-        entry = self._sidebar_index.get("atlas_dashboard")
+        entry = self._sidebar_index.get("health")
         if entry is None:
             return
         widget = self._real_widget_for_entry(entry)

@@ -59,7 +59,7 @@ class SetupConfigurationTests(unittest.TestCase):
 
     def test_rejects_unknown_schema_commands_urls_paths_and_duplicate_json_keys(self) -> None:
         payload = document().to_dict()
-        payload["schema"] = "loofi.setup/v2"
+        payload["schema"] = "loofi.setup/v3"
         with self.assertRaisesRegex(ValueError, "Unsupported setup"):
             parse_setup(json.dumps(payload).encode())
 
@@ -127,7 +127,7 @@ class SetupConfigurationTests(unittest.TestCase):
     def test_future_library_schema_is_preserved_when_add_is_attempted(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "setups.json"
-            original = b'{"schema_id":"loofi.setup-library","schema_version":2,"setups":[]}'
+            original = b'{"schema_id":"loofi.setup-library","schema_version":3,"setups":[]}'
             path.write_bytes(original)
             with self.assertRaisesRegex(ValueError, "unsupported"):
                 SetupLibrary(path).add(document())

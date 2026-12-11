@@ -6,11 +6,35 @@ Parses systemd-analyze output to help users identify slow boot services.
 """
 
 import logging
+import re
 import subprocess
 from dataclasses import dataclass
 from typing import Optional
 
+from core.executor.command_policy import c_locale_env
+
 logger = logging.getLogger(__name__)
+
+
+def _parse_systemd_duration(text: str) -> Optional[float]:
+    """Parse systemd duration expressions such as '1min 2.345s', '452ms', or '15.2s'."""
+    if not text:
+        return None
+    tokens = re.findall(r"(\d+(?:\.\d+)?)\s*(h|min|ms|s)\b", text)
+    if not tokens:
+        return None
+    total = 0.0
+    for raw_value, unit in tokens:
+        value = float(raw_value)
+        if unit == "h":
+            total += value * 3600.0
+        elif unit == "min":
+            total += value * 60.0
+        elif unit == "ms":
+            total += value / 1000.0
+        else:
+            total += value
+    return total
 
 
 @dataclass
@@ -57,6 +81,7 @@ class BootAnalyzer:
                 capture_output=True,
                 text=True,
                 timeout=30,
+                env=c_locale_env(),
             )
 
             if result.returncode != 0:
@@ -66,28 +91,21 @@ class BootAnalyzer:
             output = result.stdout
 
             # Parse output like:
-            # Startup finished in 2.5s (firmware) + 1.2s (loader) + 3.1s (kernel) + 15.2s (userspace) = 22.0s
-            import re
+            # Startup finished in 2.5s (firmware) + 1.2s (loader) + 3.1s (kernel) + 1min 2.2s (userspace) = 1min 9.0s
+            stage_pattern = r"((?:\d+(?:\.\d+)?\s*(?:h|min|ms|s)\s*)+)\({stage}\)"
+            for field_name, stage in (
+                ("firmware_time", "firmware"),
+                ("loader_time", "loader"),
+                ("kernel_time", "kernel"),
+                ("userspace_time", "userspace"),
+            ):
+                match = re.search(stage_pattern.format(stage=stage), output)
+                if match:
+                    setattr(stats, field_name, _parse_systemd_duration(match.group(1)))
 
-            firmware_match = re.search(r"([\d.]+)s \(firmware\)", output)
-            if firmware_match:
-                stats.firmware_time = float(firmware_match.group(1))
-
-            loader_match = re.search(r"([\d.]+)s \(loader\)", output)
-            if loader_match:
-                stats.loader_time = float(loader_match.group(1))
-
-            kernel_match = re.search(r"([\d.]+)s \(kernel\)", output)
-            if kernel_match:
-                stats.kernel_time = float(kernel_match.group(1))
-
-            userspace_match = re.search(r"([\d.]+)s \(userspace\)", output)
-            if userspace_match:
-                stats.userspace_time = float(userspace_match.group(1))
-
-            total_match = re.search(r"= ([\d.]+)s", output)
+            total_match = re.search(r"=\s*((?:\d+(?:\.\d+)?\s*(?:h|min|ms|s)\s*)+)", output)
             if total_match:
-                stats.total_time = float(total_match.group(1))
+                stats.total_time = _parse_systemd_duration(total_match.group(1))
 
             return stats
 
@@ -112,33 +130,26 @@ class BootAnalyzer:
                 capture_output=True,
                 text=True,
                 timeout=30,
+                env=c_locale_env(),
             )
 
             if result.returncode != 0:
                 return []
 
             services = []
-            import re
 
             for line in result.stdout.strip().split("\n")[:limit]:
                 line = line.strip()
                 if not line:
                     continue
 
-                # Parse lines like "15.234s NetworkManager.service"
-                match = re.match(r"([\d.]+)(ms|s|min)\s+(.+)", line)
+                # Parse lines like "15.234s NetworkManager.service" or "1min 2.345s docker.service"
+                match = re.match(r"((?:\d+(?:\.\d+)?(?:h|min|ms|s)\s*)+)\s+(\S.*)$", line)
                 if match:
-                    value = float(match.group(1))
-                    unit = match.group(2)
-                    service = match.group(3).strip()
-
-                    # Convert to seconds
-                    if unit == "ms":
-                        time_seconds = value / 1000
-                    elif unit == "min":
-                        time_seconds = value * 60
-                    else:
-                        time_seconds = value
+                    time_seconds = _parse_systemd_duration(match.group(1))
+                    service = match.group(2).strip()
+                    if time_seconds is None:
+                        continue
 
                     services.append(
                         ServiceTime(
@@ -187,6 +198,7 @@ class BootAnalyzer:
                 capture_output=True,
                 text=True,
                 timeout=30,
+                env=c_locale_env(),
             )
             return result.stdout if result.returncode == 0 else ""
         except (subprocess.SubprocessError, OSError) as e:

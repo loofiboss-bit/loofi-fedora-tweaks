@@ -32,7 +32,6 @@ from services.software.source_status import DnfSourceSnapshot
 from ui.activity_recovery_tab import ActivityRecoveryTab
 from ui.main_window import MainWindow
 from ui.navigation import UTILITY_DESTINATIONS
-from ui.utility_landing_page import UtilityLandingPage, default_utility_tasks
 
 
 def _passing_profile() -> PlatformProfile:
@@ -49,35 +48,6 @@ def _passing_profile() -> PlatformProfile:
         reboot_pending=False,
         package_manager_command="dnf5",
     )
-
-
-class TestV29UtilityLandingPage(unittest.TestCase):
-    app: QApplication
-
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.app = cast(QApplication, QApplication.instance() or QApplication([]))
-
-    def test_each_job_has_a_single_primary_cta_and_bounded_groups(self) -> None:
-        for destination_id, tasks in default_utility_tasks().items():
-            page = UtilityLandingPage(
-                destination_id,
-                destination_id.title(),
-                "Description",
-                tasks,
-            )
-            try:
-                primary = [
-                    button
-                    for button in page.findChildren(QPushButton)
-                    if button.property("buttonRole") == "primary"
-                ]
-                self.assertEqual(len(primary), 1, destination_id)
-                self.assertLessEqual(len(tasks), 5, destination_id)
-                self.assertEqual(page.property("presentationState"), None)
-                self.assertEqual(page.state_notice.property("presentationState"), "ready")
-            finally:
-                page.close()
 
 
 class TestV29MainWindowShell(unittest.TestCase):
@@ -129,7 +99,7 @@ class TestV29MainWindowShell(unittest.TestCase):
                 window.sidebar.topLevelItem(index).text(0)
                 for index in range(window.sidebar.topLevelItemCount())
             ],
-            ["Overview", "Tweaks", "Apps", "Updates", "Health", "Activity", "Tools  ▸"],
+            ["Overview", "Tweaks", "Apps", "Updates", "Health", "Blueprint", "Activity", "Tools  ▸"],
         )
         self.assertTrue(
             all(

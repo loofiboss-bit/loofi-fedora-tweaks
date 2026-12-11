@@ -342,7 +342,7 @@ class PrivilegedCommand:
                 )
         else:
             action_parts = action.split()
-            args = ["dnf"] + action_parts + ["-y"] + flag_list + list(packages)
+            args = [pm] + action_parts + ["-y"] + flag_list + list(packages)
             desc_map = {
                 "install": f"Installing {', '.join(packages)}...",
                 "remove": f"Removing {', '.join(packages)}...",

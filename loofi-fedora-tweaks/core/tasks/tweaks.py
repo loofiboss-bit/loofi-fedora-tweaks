@@ -7,7 +7,9 @@ import math
 import os
 import re
 import shutil
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 from xml.etree.ElementTree import Element
@@ -602,6 +604,50 @@ def snapshot(
         return runtime.execute_read_only(vector, action_id=action_id, timeout=min(float(timeout), remaining))
 
     processed = 0
+    if clock is time.monotonic and len(tweaks) >= 4:
+        schema_lock = threading.Lock()
+
+        def _read_one(tweak: Tweak) -> TweakState:
+            if should_cancel():
+                return TweakState(
+                    tweak,
+                    "unavailable",
+                    message="Setting inspection cancelled before this setting was checked.",
+                    inspection_reason="cancelled",
+                )
+            if clock() >= deadline:
+                limit = f"{limit_seconds:g}"
+                return TweakState(
+                    tweak,
+                    "unavailable",
+                    message=f"Not checked because the {limit}-second setting inspection limit was reached.",
+                    inspection_reason="budget_expired",
+                )
+            with schema_lock:
+                local_cache = dict(schema_cache)
+            state = read_tweak(tweak, profile, bounded_reader, schema_cache=local_cache)
+            with schema_lock:
+                schema_cache.update(local_cache)
+            offer = restoration_for(tweak, state, runs)
+            return replace(
+                state,
+                restore_run_id=offer.source_run_id,
+                restore_value=offer.before,
+                restore_message=history_error or offer.message,
+                restore_verified_value=offer.after,
+                restore_current_value=offer.current,
+                restore_reason_code=offer.reason_code,
+                restore_allowed=bool(offer.source_run_id and not history_error and not offer.message),
+            )
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            for resolved_state in pool.map(_read_one, tweaks):
+                states.append(resolved_state)
+                processed += 1
+                if on_progress is not None:
+                    on_progress(processed, len(tweaks))
+        return tuple(states)
+
     for index, tweak in enumerate(tweaks):
         if should_cancel():
             stop_message = "Setting inspection cancelled before this setting was checked."

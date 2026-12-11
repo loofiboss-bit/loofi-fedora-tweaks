@@ -1,4 +1,4 @@
-# Security & Safety Architecture — v36.2.0 "Blueprint"
+# Security & Safety Architecture — v37.1.0 "Nexus"
 
 Loofi Fedora Tweaks is built with a defensive security architecture designed to prevent unintended modifications, privilege escalation exploits, and system instability.
 

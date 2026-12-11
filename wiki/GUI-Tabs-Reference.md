@@ -1,8 +1,8 @@
-# GUI Reference — v36.2.0 "Blueprint"
+# GUI Reference — v37.1.0 "Nexus"
 
 Loofi Fedora Tweaks opens on **Overview**, unless reopening the last page is
-enabled. Six primary destinations are always available. Selecting a destination
-or search result navigates without applying a change.
+enabled. Seven primary Everyday destinations are always available. Selecting a
+destination or search result navigates without applying a change.
 
 ```text
 Header: [Search Ctrl+K]
@@ -12,6 +12,7 @@ Sidebar:
 ├── Apps
 ├── Updates
 ├── Health
+├── Blueprint
 ├── Activity
 ├── Tools      (collapsed group)
 │   ├── System
@@ -27,14 +28,13 @@ are retained. Settings stays at the bottom of the sidebar.
 
 ## Overview
 
-A task-oriented dashboard presents recommended next steps, recent maintenance
-status, optional everyday guides, **My Fedora configuration** (portable
-`loofi.setup/v1` app and setting blueprints with side-by-side diff previews),
-and a collapsible live hardware monitor (CPU, memory, GPU, storage, network/disk
-activity, temperatures, and battery). Each reading identifies its source, time,
-and state. **Collecting**, **Unavailable**, **Read failed**, and **Last known
-value** distinguish pending, unsupported, failed, and old evidence. Missing
-readings are not zero values.
+A task-oriented dashboard presents explainable local **System Insights** (with
+severity, rationale, evidence, freshness, and expected benefit), recent
+maintenance status, optional everyday guides, and a collapsible live hardware
+monitor (CPU, memory, GPU, storage, network/disk activity, temperatures, and
+battery). Each reading identifies its source, time, and state. **Collecting**,
+**Unavailable**, **Read failed**, and **Last known value** distinguish pending,
+unsupported, failed, and old evidence. Missing readings are not zero values.
 
 Measurements refresh every two seconds, sensors every five seconds, with up to
 60 samples per graph. **Pause** retains the last values and **Resume** establishes
@@ -84,10 +84,21 @@ System, Flatpak and Firmware are separate cards with one primary action each:
 
 ## Health
 
-Health starts from a symptom and runs read-only diagnostics before offering one
-supported operation or instruction. There is no **Fix all**.
+Health starts from 16 real user symptoms (including graphics/KDE Plasma and
+post-change regressions), runs read-only diagnostics with explicit non-causal
+subsystem correlation, links to **System Check & Trends** in one click, and
+offers one supported operation or instruction. There is no **Fix all**.
 
 ![Health](images/health.png)
+
+## Blueprint
+
+**Blueprint** (**My Fedora configuration**) is a primary Everyday destination
+for saving, versioning, comparing, and restoring personal Fedora setups
+(`loofi.setup/v1` and opt-in `loofi.setup/v2`). Set an active drift reference,
+diff two saved configurations side by side, inspect external-change attribution
+and RPM-vs-Flatpak conflicts, and review selective restorations through Action
+Center.
 
 ## Activity
 
@@ -101,9 +112,10 @@ operations.
 
 ## Settings and accessibility
 
-Settings is opened from the sidebar footer. **Follow system theme** uses Loofi
-light or dark colors according to the desktop mode; explicit dark, light, and
-high-contrast choices remain available. Search uses `Ctrl+K` and never executes
-from the result list.
+Settings is opened from the sidebar footer. Choose the interface language
+(**English**, **Svenska**, or **System default** via Qt `QTranslator` and
+compiled `sv.qm`), and configure theme (**Follow system theme**, dark, light,
+and high-contrast). Search uses `Ctrl+K` and never executes from the result
+list.
 
 ![Settings](images/settings.png)

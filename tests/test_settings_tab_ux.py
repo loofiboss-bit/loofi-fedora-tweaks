@@ -138,7 +138,9 @@ class TestPhase7SettingsPresentation(unittest.TestCase):
 
         self.assertIn(__version__, text)
         self.assertIn(__version_codename__, text)
-        self.assertIn("Fedora 44", text)
+        from core.fedora_release_policy import FEDORA_RELEASE_POLICY
+
+        self.assertIn(f"Fedora {FEDORA_RELEASE_POLICY.stable_release}", text)
         self.assertIn("Fedora 45", text)
 
     @patch("utils.log.configure_log_level")

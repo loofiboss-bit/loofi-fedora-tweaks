@@ -1,4 +1,4 @@
-# CI/CD Automation Pipeline — v36.2.0 "Blueprint"
+# CI/CD Automation Pipeline — v37.1.0 "Nexus"
 
 The Loofi Fedora Tweaks repository uses GitHub Actions for continuous integration, security scanning, packaging validation, and automated release publication.
 
@@ -35,7 +35,7 @@ Commit to master / v* tag
 
 ## 3. Public Evidence Readback
 
-Every public release records its verification evidence in `docs/reports/` (see [V36.2.0_RELEASE_PUBLICATION.md](https://github.com/loofiboss-bit/loofi-fedora-tweaks/blob/master/docs/reports/V36.2.0_RELEASE_PUBLICATION.md)), documenting:
+Every public release records its verification evidence in `docs/reports/` (see [V37.1.0_RELEASE_PUBLICATION.md](https://github.com/loofiboss-bit/loofi-fedora-tweaks/blob/master/docs/reports/V37.1.0_RELEASE_PUBLICATION.md)), documenting:
 - Exact commit SHA and annotated tag object.
 - Test pass count and coverage percentage.
 - SHA-256 digests for all published assets (RPM, tarball, SBOM, and attestations).

@@ -1,35 +1,42 @@
-"""
-Tests for I18nManager — v31.0 Smart UX
-"""
-import unittest
-import sys
-import os
-from unittest.mock import patch, MagicMock
+"""Tests for I18nManager — English and Swedish Qt translator support."""
 
-sys.path.append(os.path.join(os.path.dirname(__file__), '..', 'loofi-fedora-tweaks'))
+from __future__ import annotations
+
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "loofi-fedora-tweaks"))
+
+from PyQt6.QtCore import QCoreApplication
+from PyQt6.QtWidgets import QApplication
 
 from utils.i18n import I18nManager
 
 
 class TestI18nManager(unittest.TestCase):
-    """Tests for I18nManager."""
+    """Tests for I18nManager supporting English, Swedish, and system locale."""
 
-    def test_default_locale(self):
-        """Default locale is 'en'."""
-        I18nManager._current_locale = "en"
-        self.assertEqual(I18nManager.get_locale(), "en")
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.app = QApplication.instance() or QApplication([])
 
-    def test_translations_dir_is_string(self):
-        """translations_dir returns a string path."""
-        result = I18nManager.translations_dir()
-        self.assertIsInstance(result, str)
-        self.assertIn("translations", result)
+    def tearDown(self) -> None:
+        I18nManager.set_locale(self.app, "en")
 
-    def test_available_locales_is_english_only(self):
-        self.assertEqual(I18nManager.available_locales(), ["en"])
+    def test_available_locales_includes_english_and_swedish(self) -> None:
+        self.assertEqual(I18nManager.available_locales(), ["en", "sv"])
 
-    def test_set_locale_english(self):
-        """Setting locale to 'en' always succeeds."""
+    def test_translations_dir_contains_compiled_swedish_bundle(self) -> None:
+        qm_path = Path(I18nManager.translations_dir()) / "sv.qm"
+        self.assertTrue(qm_path.is_file(), f"Missing compiled bundle: {qm_path}")
+
+    def test_set_locale_english_clears_translator(self) -> None:
         app = MagicMock()
         I18nManager._translator = MagicMock()
         result = I18nManager.set_locale(app, "en")
@@ -37,50 +44,54 @@ class TestI18nManager(unittest.TestCase):
         self.assertEqual(I18nManager.get_locale(), "en")
         app.removeTranslator.assert_called_once()
 
-    def test_set_locale_rejects_non_english(self):
+    def test_set_locale_swedish_loads_real_qm_and_translates_everyday_strings(self) -> None:
+        result = I18nManager.set_locale(self.app, "sv")
+        self.assertTrue(result)
+        self.assertEqual(I18nManager.get_locale(), "sv")
+        self.assertEqual(QCoreApplication.translate("OverviewPage", "Updates are available"), "Uppdateringar tillgängliga")
+        self.assertEqual(QCoreApplication.translate("DestinationSidebar", "Overview"), "Översikt")
+        self.assertEqual(QCoreApplication.translate("SettingsTab", "Language"), "Språk")
+
+    def test_set_locale_rejects_unsupported_locale(self) -> None:
         app = MagicMock()
         I18nManager._translator = None
-        result = I18nManager.set_locale(app, "sv")
+        result = I18nManager.set_locale(app, "zz")
         self.assertFalse(result)
         self.assertEqual(I18nManager.get_locale(), "en")
 
-    @patch('os.path.isfile', return_value=True)
-    @patch('os.path.expanduser', return_value="/tmp/test_settings.json")
-    def test_get_preferred_locale_default(self, mock_expand, mock_isfile):
-        """Returns 'en' when no settings file exists."""
-        mock_isfile.return_value = False
-        locale = I18nManager.get_preferred_locale()
-        self.assertEqual(locale, "en")
+    def test_save_and_read_preferred_locale(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            settings_file = str(Path(tmp) / "settings.json")
+            with patch.object(I18nManager, "_settings_path", return_value=settings_file):
+                self.assertEqual(I18nManager.get_preferred_locale(), "en")
+                I18nManager.save_preferred_locale("sv")
+                self.assertEqual(I18nManager.get_preferred_locale(), "sv")
+                I18nManager.save_preferred_locale("system")
+                self.assertEqual(I18nManager.get_preferred_locale(), "system")
+                I18nManager.save_preferred_locale("unsupported")
+                self.assertEqual(I18nManager.get_preferred_locale(), "en")
+                data = json.loads(Path(settings_file).read_text(encoding="utf-8"))
+                self.assertEqual(data["locale"], "en")
 
-    def test_get_preferred_locale_ignores_stale_non_english_state(self):
-        self.assertEqual(I18nManager.get_preferred_locale(), "en")
+    def test_get_preferred_locale_handles_unreadable_file(self) -> None:
+        with patch.object(I18nManager, "_settings_path", return_value="/tmp/nonexistent-loofi-locale.json"):
+            with patch("os.path.isfile", return_value=True):
+                with patch("builtins.open", side_effect=OSError("IO error")):
+                    self.assertEqual(I18nManager.get_preferred_locale(), "en")
 
-    @patch('builtins.open', side_effect=OSError("IO error"))
-    @patch('os.path.isfile', return_value=True)
-    @patch('os.path.expanduser', return_value="/tmp/settings.json")
-    def test_get_preferred_locale_error(self, mock_expand, mock_isfile, mock_open):
-        """Returns 'en' on file read error."""
-        locale = I18nManager.get_preferred_locale()
-        self.assertEqual(locale, "en")
+    def test_system_locale_resolution_for_swedish_and_fallback_english(self) -> None:
+        with patch("PyQt6.QtCore.QLocale.system") as mock_sys:
+            mock_sys.return_value.name.return_value = "sv_SE"
+            self.assertEqual(I18nManager._resolve_system_locale(), "sv")
+            self.assertTrue(I18nManager.set_locale(self.app, "system"))
+            self.assertEqual(I18nManager.get_locale(), "sv")
 
-    @patch('builtins.open', new_callable=unittest.mock.mock_open)
-    @patch('os.path.isfile', return_value=False)
-    @patch('os.makedirs')
-    @patch('os.path.expanduser', return_value="/tmp/config/settings.json")
-    def test_save_preferred_locale(self, mock_expand, mock_makedirs, mock_isfile, mock_open):
-        """Normalizes a legacy locale request to English."""
-        I18nManager.save_preferred_locale("sv")
-        mock_open.assert_called()
-
-    @patch('builtins.open', side_effect=OSError("IO error"))
-    @patch('os.path.isfile', return_value=False)
-    @patch('os.makedirs')
-    @patch('os.path.expanduser', return_value="/tmp/config/settings.json")
-    def test_save_preferred_locale_error(self, mock_expand, mock_makedirs, mock_isfile, mock_open):
-        """Save locale handles errors gracefully."""
-        # Should not raise
-        I18nManager.save_preferred_locale("sv")
+            mock_sys.return_value.name.return_value = "de_DE"
+            with patch.dict(os.environ, {"LC_ALL": "sv_SE.UTF-8"}, clear=False):
+                self.assertEqual(I18nManager._resolve_system_locale(), "sv")
+            with patch.dict(os.environ, {"LC_ALL": "fr_FR.UTF-8", "LANG": "fr_FR.UTF-8"}, clear=False):
+                self.assertEqual(I18nManager._resolve_system_locale(), "en")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

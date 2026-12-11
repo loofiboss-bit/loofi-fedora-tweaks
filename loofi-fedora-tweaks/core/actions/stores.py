@@ -6,14 +6,14 @@ import json
 import math
 import time
 from pathlib import Path
-from typing import List, Mapping
+from typing import Iterable, List, Mapping
 
 from core.actions.contracts import ActionPlan, ActionRun
 from core.state.atomic_io import advisory_lock, atomic_write_json, atomic_write_text
 from core.state.paths import StatePaths
 from core.state.version_constants import ACTION_PLAN_SCHEMA_VERSION, ACTION_RUN_SCHEMA_VERSION
 
-MAX_ACTION_PLANS = 50
+MAX_ACTION_PLANS = 200
 MAX_ACTION_RUNS = 100
 
 
@@ -48,7 +48,7 @@ def _validate_plan_record(raw: Mapping) -> None:
 
 
 class ActionPlanStore:
-    """Atomic JSON store retaining the newest 50 plans."""
+    """Atomic JSON store retaining recent plans and plans pinned by retained runs."""
 
     def __init__(self, path: Path | None = None, *, max_plans: int = MAX_ACTION_PLANS):
         self.path = path or (StatePaths.from_environment().data / "action_plans.json")
@@ -94,12 +94,27 @@ class ActionPlanStore:
             self._write_unlocked(plans)
         return plans
 
-    def _write_unlocked(self, plans: list[ActionPlan]) -> None:
+    def _write_unlocked(
+        self,
+        plans: list[ActionPlan],
+        *,
+        pinned_plan_ids: Iterable[str] = (),
+    ) -> None:
+        retained = list(plans[-self.max_plans :])
+        pinned = {pid for pid in pinned_plan_ids if pid}
+        if pinned:
+            retained_ids = {candidate.plan_id for candidate in retained}
+            extra = [
+                candidate
+                for candidate in plans[: -self.max_plans]
+                if candidate.plan_id in pinned and candidate.plan_id not in retained_ids
+            ]
+            retained = extra + retained
         atomic_write_json(
             self.path,
             {
                 "schema_version": ACTION_PLAN_SCHEMA_VERSION,
-                "plans": [candidate.to_dict() for candidate in plans[-self.max_plans :]],
+                "plans": [candidate.to_dict() for candidate in retained],
             },
         )
 
@@ -117,11 +132,15 @@ class ActionPlanStore:
     def get(self, plan_id: str) -> ActionPlan | None:
         return next((plan for plan in reversed(self.list()) if plan.plan_id == plan_id), None)
 
-    def save(self, plan: ActionPlan) -> None:
+    def get_read_only(self, plan_id: str) -> ActionPlan | None:
+        """Read one plan without migrating or rewriting its store."""
+        return next((plan for plan in reversed(self.list_read_only()) if plan.plan_id == plan_id), None)
+
+    def save(self, plan: ActionPlan, *, pinned_plan_ids: Iterable[str] = ()) -> None:
         with advisory_lock(self.path):
             plans = [candidate for candidate in self._load_unlocked() if candidate.plan_id != plan.plan_id]
             plans.append(plan)
-            self._write_unlocked(plans)
+            self._write_unlocked(plans, pinned_plan_ids=pinned_plan_ids)
 
 
 class ActionRunStore:

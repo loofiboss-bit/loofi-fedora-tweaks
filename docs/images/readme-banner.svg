@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="title desc">
-  <title id="title">Loofi Fedora Tweaks — v36.2.0 Blueprint</title>
+  <title id="title">Loofi Fedora Tweaks — v37.1.0 Nexus</title>
   <desc id="desc">Control center for Fedora 44 and 45 across KDE Plasma 6 and GNOME with My Fedora configuration, verified tweaks, and safe updates.</desc>
   <defs>
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -85,7 +85,7 @@
   <!-- Eyebrow pills -->
   <g font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.7">
     <rect x="228" y="68" width="154" height="26" rx="13" fill="#262052" stroke="#8A80F8" stroke-width="1"/>
-    <text x="305" y="85" text-anchor="middle" fill="#D5CFFF">v36.2.0 BLUEPRINT</text>
+    <text x="305" y="85" text-anchor="middle" fill="#D5CFFF">v37.1.0 NEXUS</text>
 
     <rect x="394" y="68" width="132" height="26" rx="13" fill="#142C4F" stroke="#51A2DA" stroke-width="1"/>
     <text x="460" y="85" text-anchor="middle" fill="#9FD6FF">FEDORA 44 &amp; 45</text>

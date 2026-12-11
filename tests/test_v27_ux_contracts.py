@@ -7,7 +7,6 @@ from unittest.mock import MagicMock, patch
 
 from PyQt6.QtWidgets import QApplication, QFrame, QPushButton
 
-from core.home import HomeSummary, Recommendation
 from core.navigation import (
     FedoraVariant,
     GlobalSearchModel,
@@ -22,27 +21,6 @@ from services.software.update_overview import (
 )
 from ui.global_search import GlobalSearchDialog
 from ui.maintenance_updates import _UpdatesSubTab
-
-
-def _empty_summary() -> HomeSummary:
-    return HomeSummary(
-        overall_state="unknown",
-        data_state="empty",
-        summary="No system check has been run yet.",
-        generated_at=datetime.now(timezone.utc),
-        primary_recommendation=Recommendation(
-            "home-first-review",
-            "first_health_review",
-            "Review system health",
-            "Run a local system check.",
-            "maintenance:health-timeline",
-            "info",
-        ),
-        attention_items=(),
-        common_tasks=(),
-        recent_change=None,
-        freshness_state="unavailable",
-    )
 
 
 class TestV27UpdatesJourney:

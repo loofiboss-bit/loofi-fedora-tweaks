@@ -159,40 +159,6 @@ class TestV29VerticalWorkflowWidgets(unittest.TestCase):
         page.catalog.build_selection = lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("invalid review"))
         self.assertIsNone(page.review_selection())
 
-    def test_tune_widget_edits_profile_and_keeps_missing_context_inert(self):
-        from PyQt6.QtCore import Qt
-        from ui.tune_workflow import TuneWorkflowPage
-
-        context = TaskContext(FedoraVariant.TRADITIONAL, frozenset({"fedora", "dnf5"}))
-        page = TuneWorkflowPage(context=context)
-        self.addCleanup(self._dispose, page)
-        self.assertGreaterEqual(page.profile_selector.count(), 3)
-        self.assertGreater(page.operation_list.count(), 0)
-
-        task_id = next(iter(page._rows))
-        page._rows[task_id][2].setCheckState(Qt.CheckState.Checked)
-        self.app.processEvents()
-        selection = page.review_selection()
-        self.assertIsNotNone(selection)
-        self.assertEqual(selection.task_ids, (task_id,))
-        self.assertIs(page.last_selection, selection)
-
-        page.profile_selector.setCurrentIndex(1)
-        self.app.processEvents()
-        self.assertTrue(page.focus_task("tune"))
-        self.assertTrue(page.focus_task("tune:desktop"))
-        self.assertFalse(page.focus_task("tune:missing"))
-        page.set_results(SimpleNamespace(items=(SimpleNamespace(status="succeeded", action_id="tune-task", message="Verified"),)))
-        self.assertEqual(page.results_list.count(), 1)
-        page.set_context(None)
-        self.assertFalse(page.review_button.isEnabled())
-        self.assertIsNone(page.review_selection())
-        page.profile_selector.setCurrentIndex(-1)
-        self.app.processEvents()
-        self.assertIsNone(page.profile)
-        page.set_context(TaskContext())
-        self.assertFalse(page.review_button.isEnabled())
-
     def test_update_widget_exposes_one_state_driven_button_per_source(self):
         from ui.update_workflow import UpdateWorkflowPage
 
@@ -310,7 +276,7 @@ class TestV29VerticalWorkflowWidgets(unittest.TestCase):
         page = FixWorkflowPage(history=SimpleNamespace(latest=lambda: (None, "")))
         self.addCleanup(self._dispose, page)
         self.assertEqual(page.objectName(), "fixWorkflowPage")
-        self.assertEqual(page.profile_selector.count(), 13)
+        self.assertEqual(page.profile_selector.count(), 16)
         self.assertEqual(page.next_step_button.text(), "Open safe next step")
         self.assertTrue(page.focus_task("fix:system-slow"))
         self.assertTrue(page.focus_task("fix"))

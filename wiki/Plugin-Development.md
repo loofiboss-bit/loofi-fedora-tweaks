@@ -1,4 +1,4 @@
-# Built-in Provider Architecture — v36.2.0 "Blueprint"
+# Built-in Provider Architecture — v37.1.0 "Nexus"
 
 To guarantee system stability, user security, and verifiable maintenance, external untyped Python plugin loaders and dynamic third-party extensions are intentionally retired. All maintenance capabilities and system providers are built-in, statically typed, and audited directly within the main repository.
 

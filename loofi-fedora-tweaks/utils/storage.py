@@ -12,7 +12,9 @@ import logging
 import re
 import subprocess
 from dataclasses import dataclass, field
-from typing import Dict, List
+from typing import Any, Dict, List
+
+from core.executor.command_policy import c_locale_env
 
 logger = logging.getLogger(__name__)
 
@@ -210,7 +212,7 @@ class StorageManager:
                 elif "Temperature_Celsius" in line or "Temperature:" in line:
                     # SMART attribute line: "194 Temperature_Celsius ... 30"
                     # Or NVMe: "Temperature: 30 Celsius"
-                    temp_match = re.search(r"(\d+)\s*$", line_stripped)
+                    temp_match = re.search(r"(\d+)\s*(?:Celsius|C)?\s*$", line_stripped, re.IGNORECASE)
                     if temp_match:
                         health.temperature_c = int(temp_match.group(1))
                 elif "Power_On_Hours" in line:
@@ -238,7 +240,7 @@ class StorageManager:
         try:
             result = subprocess.run(
                 ["df", "-hT", "--output=source,target,fstype,size,used,avail,pcent"],
-                capture_output=True, text=True, timeout=10
+                capture_output=True, text=True, timeout=10, env=c_locale_env()
             )
             if result.returncode != 0:
                 return mounts
@@ -265,6 +267,73 @@ class StorageManager:
         except (OSError, subprocess.TimeoutExpired) as exc:
             logger.warning("df failed: %s", exc)
         return mounts
+
+    @classmethod
+    def get_btrfs_usage(cls, mountpoint: str = "/") -> Dict[str, Any]:
+        """Return read-only Btrfs filesystem usage metrics when available."""
+        try:
+            result = subprocess.run(
+                ["btrfs", "filesystem", "usage", "-b", mountpoint],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env=c_locale_env(),
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            return {"status": "unavailable", "mountpoint": mountpoint, "error": str(exc)}
+        if result.returncode != 0:
+            return {
+                "status": "unavailable",
+                "mountpoint": mountpoint,
+                "error": (result.stderr or "").strip() or f"exit {result.returncode}",
+            }
+        metrics: Dict[str, Any] = {"status": "ok", "mountpoint": mountpoint}
+        for line in result.stdout.splitlines():
+            stripped = line.strip()
+            for key, prefix in (
+                ("device_size_bytes", "Device size:"),
+                ("device_allocated_bytes", "Device allocated:"),
+                ("device_unallocated_bytes", "Device unallocated:"),
+                ("used_bytes", "Used:"),
+                ("free_estimated_bytes", "Free (estimated):"),
+            ):
+                if stripped.startswith(prefix):
+                    match = re.search(r"(\d+)", stripped[len(prefix):])
+                    if match:
+                        metrics[key] = int(match.group(1))
+        return metrics
+
+    @classmethod
+    def get_btrfs_device_stats(cls, mountpoint: str = "/") -> Dict[str, Any]:
+        """Return read-only Btrfs device I/O error counters when available."""
+        try:
+            result = subprocess.run(
+                ["btrfs", "device", "stats", mountpoint],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                env=c_locale_env(),
+            )
+        except (OSError, subprocess.SubprocessError) as exc:
+            return {"status": "unavailable", "mountpoint": mountpoint, "error": str(exc), "total_errors": None}
+        if result.returncode != 0:
+            return {
+                "status": "unavailable",
+                "mountpoint": mountpoint,
+                "error": (result.stderr or "").strip() or f"exit {result.returncode}",
+                "total_errors": None,
+            }
+        counters: Dict[str, int] = {}
+        for line in result.stdout.splitlines():
+            parts = line.strip().split()
+            if len(parts) >= 2 and parts[-1].isdigit():
+                counters[parts[0]] = int(parts[-1])
+        return {
+            "status": "ok",
+            "mountpoint": mountpoint,
+            "counters": counters,
+            "total_errors": sum(counters.values()),
+        }
 
     # ----------------------------------------------------------- filesystem ops
 

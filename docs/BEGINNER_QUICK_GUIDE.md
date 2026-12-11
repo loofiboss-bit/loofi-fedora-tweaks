@@ -1,6 +1,6 @@
 # Loofi Fedora Tweaks — Getting Started
 
-> v36.2.0 "Blueprint" guide updated 2026-11-18 for Fedora 44 and Fedora 45; physical desktop and screen-reader validation remains separately documented.
+> v37.1.0 "Nexus" guide updated 2026-12-11 for Fedora 44 and Fedora 45; physical desktop and screen-reader validation remains separately documented.
 
 <!-- Canonical source mirrored byte-for-byte to wiki/Getting-Started.md. -->
 

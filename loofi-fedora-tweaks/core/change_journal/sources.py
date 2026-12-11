@@ -153,6 +153,8 @@ class DNF5HistorySource(JSONCommandSource):
                     {"transaction_id": transaction_id},
                     "Prepare an offline undo plan after fresh package and rpmdb checks.",
                 )
+            cmd_text = str(raw.get("command_line", "") or "")
+            inferred = _infer_subsystem_tags(cmd_text)
             events.append(
                 ChangeEvent(
                     event_id=stable_event_id("dnf5", str(transaction_id)),
@@ -160,7 +162,7 @@ class DNF5HistorySource(JSONCommandSource):
                     occurred_at=_timestamp(raw.get("end_time") or raw.get("start_time")),
                     actor_class="system" if int(raw.get("user_id", -1)) == 0 else "user",
                     summary=f"DNF transaction {transaction_id} changed {altered} package items.",
-                    resources=("package-manager", "rpmdb"),
+                    resources=("package-manager", "rpmdb", *inferred),
                     after_facts={
                         "transaction_id": transaction_id,
                         "altered_count": altered,
@@ -171,6 +173,22 @@ class DNF5HistorySource(JSONCommandSource):
                 )
             )
         return events
+
+
+def _infer_subsystem_tags(text: str) -> tuple[str, ...]:
+    lowered = (text or "").lower()
+    if not lowered:
+        return ()
+    mapping = (
+        ("subsystem:audio", ("pipewire", "wireplumber", "audio", "pulse", "alsa")),
+        ("subsystem:bluetooth", ("bluez", "bluetooth")),
+        ("subsystem:graphics", ("nvidia", "mesa", "vulkan", "kwin", "wayland", "drm")),
+        ("subsystem:plasma", ("plasma", "kde", "dolphin", "sddm", "kwin")),
+        ("subsystem:network", ("networkmanager", "dns", "firewall", "wifi")),
+        ("subsystem:storage", ("btrfs", "fstrim", "disk", "storage")),
+        ("subsystem:boot", ("kernel", "grub", "systemd", "dracut")),
+    )
+    return tuple(tag for tag, words in mapping if any(word in lowered for word in words))
 
 
 class RpmOstreeHistorySource(JSONCommandSource):
@@ -541,6 +559,7 @@ class LoofiHistorySource:
                         entry.recovery_parameters,
                         "Create a fresh reviewed Action Center plan.",
                     )
+                inferred = _infer_subsystem_tags(entry.description)
                 events.append(
                     ChangeEvent(
                         event_id=stable_event_id("loofi_app", entry.id),
@@ -548,7 +567,7 @@ class LoofiHistorySource:
                         occurred_at=occurred_at,
                         actor_class="user",
                         summary=entry.description,
-                        resources=("loofi-app-state",),
+                        resources=("loofi-app-state", *inferred),
                         state="recorded",
                         recovery=recovery,
                     )

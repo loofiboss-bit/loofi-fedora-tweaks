@@ -18,16 +18,16 @@ from core.navigation.routes import (
 class TestShellRoutes(unittest.TestCase):
     def test_standard_mode_shows_overview_tasks_and_activity(self):
         labels = [route.label for route in visible_shell_routes(False)]
-        self.assertEqual(labels, ["Overview", "Tweaks", "Apps", "Updates", "Health", "Activity"])
+        self.assertEqual(labels, ["Overview", "Tweaks", "Apps", "Updates", "Health", "Blueprint", "Activity"])
 
     def test_advanced_mode_adds_only_advanced_rows_after_core_jobs(self):
         routes = visible_shell_routes(True)
         self.assertEqual(
             [route.label for route in routes],
-            ["Overview", "Tweaks", "Apps", "Updates", "Health", "Activity", "System", "Storage", "Network", "Security", "Logs"],
+            ["Overview", "Tweaks", "Apps", "Updates", "Health", "Blueprint", "Activity", "System", "Storage", "Network", "Security", "Logs"],
         )
-        self.assertTrue(all(route.advanced for route in routes[6:]))
-        self.assertFalse(any(route.advanced for route in routes[:6]))
+        self.assertTrue(all(route.advanced for route in routes[7:]))
+        self.assertFalse(any(route.advanced for route in routes[:7]))
 
     def test_start_route_is_overview(self):
         self.assertEqual(START_ROUTE_ID, "overview")

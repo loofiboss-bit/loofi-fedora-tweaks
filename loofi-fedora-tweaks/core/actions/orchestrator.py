@@ -260,7 +260,7 @@ class ActionCenterOrchestrator:
         else:
             state = "ready"
         plan.transition(state, decision.reason_code, at=now)  # type: ignore[arg-type]
-        self.plan_store.save(plan)
+        self._save_plan(plan)
         return plan
 
     def get_plan(self, plan_id: str) -> ActionPlan:
@@ -761,11 +761,20 @@ class ActionCenterOrchestrator:
             "affected_resources": list(plan.affected_resources),
         }
 
+    def _pinned_plan_ids(self) -> set[str]:
+        try:
+            return {run.plan_id for run in self.run_store.list_read_only() if run.plan_id}
+        except (OSError, ValueError):
+            return set()
+
+    def _save_plan(self, plan: ActionPlan) -> None:
+        self.plan_store.save(plan, pinned_plan_ids=self._pinned_plan_ids())
+
     def _block_plan(self, plan: ActionPlan, decision: PolicyDecision, *, now: float) -> None:
         plan.policy_decision = decision
         if plan.state != "blocked":
             plan.transition("blocked", decision.reason_code, at=now)
-        self.plan_store.save(plan)
+        self._save_plan(plan)
 
     def _acquire_lease(self) -> AbstractContextManager[None]:
         lease = advisory_lock(self.lease_path, timeout=0)
@@ -787,10 +796,30 @@ class ActionCenterOrchestrator:
         except ActionCenterBusyError:
             return
         try:
-            self.run_store.interrupt_incomplete(now=self.clock())
+            interrupted = self.run_store.interrupt_incomplete(now=self.clock())
+            for run in interrupted:
+                self._observe_interrupted_run(run)
         except (OSError, ValueError):
             # Inspection remains available; mutation will surface the store error.
             # Never repair or overwrite corrupt history implicitly at startup.
             return
         finally:
             lease.__exit__(None, None, None)
+
+    def _observe_interrupted_run(self, run: ActionRun) -> None:
+        """Record bounded readback evidence for a crash-interrupted run without altering state."""
+        if run.verification_result is not None:
+            return
+        plan = self.plan_store.get(run.plan_id) if run.plan_id else None
+        if plan is None:
+            return
+        observer = getattr(self, "_observe_failed_mutation", None)
+        if not callable(observer):
+            return
+        try:
+            observed = observer(plan, run)
+        except (OSError, ValueError, TypeError, RuntimeError):
+            return
+        if isinstance(observed, dict) and observed:
+            run.verification_result = observed
+            self.run_store.save(run)
