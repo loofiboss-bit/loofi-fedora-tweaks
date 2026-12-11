@@ -1,6 +1,8 @@
 # Roadmap
 
-## v37.1.0 Nexus — Fedora 45 & KDE Plasma 6 Intelligence Release
+## v37.1.0 Nexus — published
+
+Published on 2026-12-11 from `master` commit `fbd5f49` (tag `v37.1.0`, [GitHub Release](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v37.1.0), [COPR build 11476727](https://copr.fedorainfracloud.org/coprs/loofitheboss/loofi-fedora-tweaks/build/11476727/)) for **`fedora-44-x86_64`** and **`fedora-45-x86_64`**. See [v37.1.0 release notes](docs/releases/RELEASE-NOTES-v37.1.0.md) and [publication evidence](docs/reports/V37.1.0_RELEASE_PUBLICATION.md).
 
 **v37.1.0 Nexus** transforms Loofi Fedora Tweaks from a collection of standalone system utilities into a cohesive, context-aware Fedora 45 / KDE Plasma 6 control center while preserving the Epoch-1 versioning scheme (`v37.1.0` preserves historical pre-epoch tags `v37.0.0`–`v50.0.0` untouched):
 

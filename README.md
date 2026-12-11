@@ -58,7 +58,8 @@ The **[v37.1.0 Nexus](https://github.com/loofiboss-bit/loofi-fedora-tweaks/relea
 - **Fedora 45 / KDE Plasma 6 & Smart Troubleshooting:** Updated KWin scripting to Plasma 6 APIs, added `plasma-login-manager` and F45 DNF5 repo path support, fixed `kscreen-doctor --json`, hybrid GPU sysfs detection, NVMe/Btrfs probes, added subsystem-matched non-causal correlation and `graphics_plasma_problem` / `post_change_regression` profiles, and added 1-click **System Check & Trends** access from **Health**.
 - **Security, performance & Swedish (`sv`) localization:** Enforced AST `direct-pkexec` boundary checks, `LC_ALL=C`-hardened probes, platform/maintenance caching, suspended NVIDIA dGPU guards, parallelized tweak snapshots, and unlocked `I18nManager` + `QTranslator` in **Settings** with compiled Swedish (`sv.qm`) translations.
 
-See the [v37.1.0 release notes](docs/releases/RELEASE-NOTES-v37.1.0.md) and
+See the [v37.1.0 release notes](docs/releases/RELEASE-NOTES-v37.1.0.md),
+[publication evidence](docs/reports/V37.1.0_RELEASE_PUBLICATION.md), and
 [product definition](docs/PRODUCT.md) for full details and evidence boundaries.
 
 ### My Fedora configuration

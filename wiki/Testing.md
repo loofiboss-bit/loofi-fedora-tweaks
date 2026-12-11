@@ -12,7 +12,7 @@ recorded as verified, pending, or unverified.
 - **Test Suite Results**: **5,766 passed, 33 skipped** (`0` failures) after dead-code consolidation and Blueprint 2.0 / System Insights / Fedora 45 regression additions.
 - **Code Coverage**: **85.15%** line coverage (blocking CI gate is 85%).
 - **Automated Validation**: Static typing (`mypy`), linting (`flake8`), architecture & `direct-pkexec` boundary checks (`validate_architecture.py`, `check_stabilization_rules.py`), packaging manifest verification, translation bundle check (`build_translations.py --check`), `QT_LINUX_ACCESSIBILITY_ALWAYS_ON=1` 24-case accessibility matrix, and isolated Fedora 45 `rpmbuild -ba` all pass cleanly.
-- **Evidence Boundaries**: Headless/offscreen tests prove logic, command construction, scroll ownership, and catalog contracts. Live QEMU/libvirt Fedora 44/45 VM execution (`python3 -m e2e.vm preflight --fedora-release 45` / `test-full`) and physical desktop checks remain separate manual evidence.
+- **Evidence Boundaries**: Headless/offscreen tests prove logic, command construction, scroll ownership, and catalog contracts. Live QEMU/libvirt Fedora 44/45 VM execution (`python3 -m e2e.vm preflight --fedora-release 45` / `test-full`) and physical desktop checks remain separate manual evidence; see [publication evidence](https://github.com/loofiboss-bit/loofi-fedora-tweaks/blob/master/docs/reports/V37.1.0_RELEASE_PUBLICATION.md).
 
 ---
 

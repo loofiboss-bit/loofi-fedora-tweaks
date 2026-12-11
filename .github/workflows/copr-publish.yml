@@ -131,7 +131,7 @@ jobs:
           fi
           echo "Submitting ${SRPM} to COPR project ${COPR_OWNER}/${COPR_PROJECT}"
           echo "Target chroots: ${COPR_CHROOT}, ${COPR_EXTRA_CHROOT}"
-          COPR_OUT=$(copr-cli build "${COPR_OWNER}/${COPR_PROJECT}" "${SRPM}" --chroot "${COPR_CHROOT}" --chroot "${COPR_EXTRA_CHROOT}" 2>&1)
+          COPR_OUT=$(copr-cli build --chroot "${COPR_CHROOT}" --chroot "${COPR_EXTRA_CHROOT}" "${COPR_OWNER}/${COPR_PROJECT}" "${SRPM}" 2>&1)
           echo "${COPR_OUT}"
 
           BUILD_ID=$(printf '%s\n' "$COPR_OUT" | sed -nE 's/.*Created builds?:[[:space:]]*([0-9]+).*/\1/p' | tail -1)
