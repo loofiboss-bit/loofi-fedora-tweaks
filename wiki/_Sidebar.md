@@ -1,5 +1,5 @@
 ### [Loofi Fedora Tweaks](Home)
-**v36.2.0 "Blueprint"**
+**v37.1.0 "Nexus"**
 
 ---
 

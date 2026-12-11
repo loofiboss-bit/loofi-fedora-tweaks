@@ -1,4 +1,4 @@
-# CLI Reference — v36.2.0 "Blueprint"
+# CLI Reference — v37.1.0 "Nexus"
 
 The CLI is a bounded, read-first companion to the GUI. It accepts registered
 commands and typed parameters only; it never evaluates arbitrary shell text or
@@ -14,6 +14,7 @@ loofi-fedora-tweaks --cli [--json] [--timeout SECONDS] [--dry-run] COMMAND
 | --- | --- |
 | `info` | Show Fedora, desktop, session, and deployment profile |
 | `check` | Run and persist the explicit read-only System Check |
+| `insights` | Emit explainable local deterministic System Insights (`--json`, `--category`) |
 | `updates` | Inspect update sources, `flatpaks`, `sources`, `restart-advice`, and `prepare-upgrade` |
 | `troubleshoot` | Run or inspect bounded troubleshooting profiles and sessions |
 | `changes` | Compatibility alias for Activity with retained apply and verify verbs |
@@ -23,7 +24,7 @@ loofi-fedora-tweaks --cli [--json] [--timeout SECONDS] [--dry-run] COMMAND
 | `tweaks` | `list`, `get`, `set`, `restore`, `profile`, and `preset` controls (see [TWEAKS.md](https://github.com/loofiboss-bit/loofi-fedora-tweaks/blob/master/docs/TWEAKS.md)) |
 | `apps` | `list`, `install`, `installed`, `compare`, `permissions`, `remove`, `access`, `details`, `unused`, and `cleanup` |
 | `guides` | `list` and `show` everyday Fedora guides and progress |
-| `setup` | `list`, `show`, and `compare` saved My Fedora configurations (`loofi.setup/v1`) |
+| `setup` | `list`, `show`, `compare`, `diff`, `drift`, `history`, and `export` saved Blueprint configurations (`loofi.setup/v1` and `v2`) |
 
 Examples:
 
@@ -32,6 +33,7 @@ alias loofi='loofi-fedora-tweaks --cli'
 
 loofi info
 loofi --json check
+loofi insights --json
 loofi updates check
 loofi updates flatpaks --installation user
 loofi troubleshoot profiles
@@ -48,6 +50,10 @@ loofi apps list --category Utilities
 loofi guides list
 loofi setup list
 loofi setup compare SETUP_ID
+loofi setup drift
+loofi setup diff LEFT_ID RIGHT_ID
+loofi setup history SETUP_ID
+loofi setup export SETUP_ID /tmp/my-fedora.json
 ```
 
 `changes list` and `changes show` resolve through Activity during v29.

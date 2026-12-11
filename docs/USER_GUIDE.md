@@ -1,31 +1,33 @@
 # Loofi Fedora Tweaks — User Guide
 
-> Current release: v36.2.0 "Blueprint" (2026-11-18), targeting Fedora 44 and Fedora 45 (KDE Plasma 6 primary, GNOME and Atomic supported within their documented capability boundaries). See [v36.2.0 release notes](releases/RELEASE-NOTES-v36.2.0.md) and [publication evidence](reports/V36.2.0_RELEASE_PUBLICATION.md).
+> Current release: v37.1.0 "Nexus" (2026-12-11), targeting Fedora 44 and Fedora 45 (KDE Plasma 6 primary, GNOME and Atomic supported within their documented capability boundaries). See [v37.1.0 release notes](releases/RELEASE-NOTES-v37.1.0.md).
 
 This guide covers the supported GUI and CLI. For a short first run, see
 [Getting Started](BEGINNER_QUICK_GUIDE.md). For operator detail, see
 [Advanced administration](ADVANCED_ADMIN_GUIDE.md).
 
-The **v36.2.0 Blueprint** release expands the published **v36.1.0 Blueprint**
-and **v35.0.0 Everyday** workflows with Fedora 45 readiness, KDE Plasma 6
-everyday controls (84 total tweaks), a task-first Overview with a collapsible
-hardware monitor, side-by-side **My Fedora configuration** comparisons, pre/post-upgrade
-Blueprint links in Updates, inline recovery banners in Activity, and Qt/AT-SPI
-scroll-area stabilization. See [release notes](releases/RELEASE-NOTES-v36.2.0.md)
-and [publication evidence](reports/V36.2.0_RELEASE_PUBLICATION.md).
+The **v37.1.0 Nexus** release expands **v36.2.0 Blueprint** with Fedora 45 as
+the default release policy target, local deterministic **System Insights** on
+Overview and `--cli insights`, **Blueprint 2.0** promoted to a first-class
+Everyday sidebar destination (version lineage, side-by-side diffs, external-change
+drift attribution, RPM-vs-Flatpak conflict detection, opt-in `loofi.setup/v2`),
+Plasma 6 / Fedora 45 platform fixes, non-causal subsystem correlation in Health
+with 1-click **System Check & Trends** access, and Swedish (`sv.qm`) localization.
+See [release notes](releases/RELEASE-NOTES-v37.1.0.md).
 
 ## Product scope
 
 Loofi is a curated Fedora control panel that opens on **Overview** and keeps
-six primary destinations in the sidebar:
+seven primary destinations in the sidebar:
 
 | Destination | Purpose |
 | --- | --- |
-| **Overview** | Read-only computer information, hardware measurements, and recent maintenance |
+| **Overview** | Explainable local System Insights, read-only computer information, hardware measurements, and recent maintenance |
 | **Tweaks** | Searchable GNOME and KDE settings with current values, verified changes, and supported recovery |
 | **Apps** | Curated application search, category filters, source/scope labels, and multi-select review |
 | **Updates** | Independent System, Flatpak, and Firmware status sections |
-| **Health** | Symptom-first diagnostics, maintenance, and one supported next step |
+| **Health** | Symptom-first diagnostics (16 symptoms), non-causal change correlation, System Check & Trends, and one supported next step |
+| **Blueprint** | Portable `loofi.setup/v1` and `v2` configurations, saved diffs, active drift reference, and selective restore planning |
 | **Activity** | Recorded changes, verification results, recovery, and reboot follow-up |
 
 Expand **Tools** for System, Storage, Network, Security, and Logs. It starts

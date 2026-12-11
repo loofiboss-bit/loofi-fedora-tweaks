@@ -1,4 +1,4 @@
-# Configuration & State Storage — v36.2.0 "Blueprint"
+# Configuration & State Storage — v37.1.0 "Nexus"
 
 Loofi Fedora Tweaks keeps application state under the [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir-spec/basedir-spec-latest.html) paths where the current state services apply them. Some legacy preference helpers still use the default home-relative configuration path; the exact scope is documented below.
 

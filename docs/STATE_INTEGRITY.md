@@ -1,6 +1,6 @@
 # State Integrity and Recovery
 
-Loofi Fedora Tweaks v36.2.0 "Blueprint" retains application-owned state under the
+Loofi Fedora Tweaks v37.1.0 "Nexus" retains application-owned state under the
 user's standard XDG config, data, cache, and runtime directories. Physical desktop validation remains separately documented. State is separate from the Fedora deployment
 and is preserved when the RPM is removed.
 

@@ -1,4 +1,4 @@
-# Architecture — v36.2.0 "Blueprint"
+# Architecture — v37.1.0 "Nexus"
 
 Loofi Fedora Tweaks is structured as a layered, modular desktop application with clean boundaries between UI presentation, domain logic, system service probing, and execution authority.
 
@@ -52,7 +52,7 @@ The canonical architecture contract is maintained in [ARCHITECTURE.md](https://g
 ## 3. PlatformProfile: The Detection Authority
 
 `PlatformProfile` is the shared, immutable authority across both GUI and CLI. It queries and caches:
-- Fedora version (`43`, `44`, `45`, `45-preview`, or `unknown` via `FedoraReleasePolicy`, with Fedora 44 and 45 supported in `v36.2.0`).
+- Fedora version (`43`, `44`, `45`, `46-preview`, or `unknown` via `FedoraReleasePolicy.fedora45_qualified()`, with Fedora 44 and 45 supported by default in `v37.1.0`).
 - Deployment backend (`dnf5`, `rpm_ostree`, `bootc`, or `unknown`).
 - Desktop environment (`GNOME`, `KDE`, `XFCE`, `Sway`, `generic`).
 - Display server (`wayland` or `x11`).
