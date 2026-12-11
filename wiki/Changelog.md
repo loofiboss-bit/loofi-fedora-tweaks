@@ -7,7 +7,8 @@
 - Added local deterministic `InsightsEngine` (`core/insights/`) powering **Overview** next steps and `--cli insights [--json]`, plus AST `direct-pkexec` boundary checks, `LC_ALL=C` probes, platform/maintenance caching, suspended NVIDIA dGPU guards, and parallel tweak snapshots.
 - Delivered **Blueprint 2.0**: promoted **Blueprint** to a primary Everyday sidebar destination (7 items), preserved 100% `loofi.setup/v1` compatibility while adding opt-in `loofi.setup/v2`, library v2 lineage & active drift reference, saved-setup diffs, external-change drift attribution, RPM-vs-Flatpak conflict detection, selective restore planning, and `setup diff|drift|history|export` CLI commands.
 - Updated Plasma 6 KWin scripting, `plasma-login-manager`, F45 DNF5 repo paths, `kscreen-doctor --json`, hybrid GPU sysfs, NVMe/Btrfs probes, non-causal subsystem troubleshooting correlation, 1-click **System Check & Trends** in Health, and Swedish (`sv.qm`) localization via `QTranslator`.
-- [Release notes](https://github.com/loofiboss-bit/loofi-fedora-tweaks/blob/master/docs/releases/RELEASE-NOTES-v37.1.0.md).
+- Published on GitHub and Fedora COPR ([build 11476727](https://copr.fedorainfracloud.org/coprs/loofitheboss/loofi-fedora-tweaks/build/11476727/)) for both `fedora-44-x86_64` and `fedora-45-x86_64`.
+- [Release notes](https://github.com/loofiboss-bit/loofi-fedora-tweaks/blob/master/docs/releases/RELEASE-NOTES-v37.1.0.md) and [publication evidence](https://github.com/loofiboss-bit/loofi-fedora-tweaks/blob/master/docs/reports/V37.1.0_RELEASE_PUBLICATION.md).
 
 ## v36.2.0 — Blueprint (2026-11-18)
 
