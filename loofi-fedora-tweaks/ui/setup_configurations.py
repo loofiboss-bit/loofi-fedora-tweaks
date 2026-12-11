@@ -38,6 +38,7 @@ class SetupConfigurationsPage(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.owns_scroll = True
         self.setObjectName("setupConfigurationsPage")
         self.setAccessibleName(self.tr("My Fedora configuration"))
         root = QVBoxLayout(self)
@@ -106,6 +107,22 @@ class SetupConfigurationsPage(QWidget):
         actions.addWidget(self.remove_button)
         actions.addStretch(1)
         root.addLayout(actions)
+
+        intel_actions = QHBoxLayout()
+        self.reference_button = QPushButton(self.tr("Set as reference"))
+        self.reference_button.setObjectName("setupReferenceButton")
+        self.reference_button.setAccessibleName(self.tr("Set selected configuration as drift reference"))
+        self.reference_button.setToolTip(self.tr("Mark this configuration as your active drift reference"))
+        self.reference_button.clicked.connect(self._set_as_reference)
+        intel_actions.addWidget(self.reference_button)
+        self.diff_saved_button = QPushButton(self.tr("Diff saved…"))
+        self.diff_saved_button.setObjectName("setupDiffSavedButton")
+        self.diff_saved_button.setAccessibleName(self.tr("Compare two saved configurations"))
+        self.diff_saved_button.setToolTip(self.tr("Compare this saved configuration with another saved configuration"))
+        self.diff_saved_button.clicked.connect(self._diff_saved_configurations)
+        intel_actions.addWidget(self.diff_saved_button)
+        intel_actions.addStretch(1)
+        root.addLayout(intel_actions)
 
         self.comparison_card = Card(self.tr("Latest comparison"), parent=self)
         self.comparison_card.setObjectName("setupComparisonSummaryCard")
@@ -208,6 +225,60 @@ class SetupConfigurationsPage(QWidget):
 
     def _navigate(self, route: str):
         self.routeRequested.emit(route, {})
+
+    def _set_as_reference(self) -> None:
+        setup_id = self._selected_setup_id
+        if not setup_id:
+            self.set_status(self.tr("Select a saved configuration first."))
+            return
+        try:
+            SetupLibrary().set_active_reference(setup_id)
+            doc = self._documents.get(setup_id)
+            name = doc.name if doc is not None else setup_id[:12]
+            self.set_status(self.tr("Active drift reference set to %1.").replace("%1", name))
+        except (OSError, ValueError) as exc:
+            self.set_status(self.tr("Could not update active drift reference. %1").replace("%1", str(exc)))
+
+    def _diff_saved_configurations(self) -> None:
+        from PyQt6.QtWidgets import QInputDialog
+        from core.tasks.setup_intelligence import compare_setups
+
+        left_id = self._selected_setup_id
+        if not left_id or left_id not in self._documents:
+            self.set_status(self.tr("Select a saved configuration first."))
+            return
+        others = [(sid, doc) for sid, doc in self._documents.items() if sid != left_id]
+        if not others:
+            self.set_status(self.tr("Save at least two configurations to compare them side by side."))
+            return
+        labels = [f"{doc.name} ({sid[:8]})" for sid, doc in others]
+        choice, accepted = QInputDialog.getItem(
+            self,
+            self.tr("Compare two saved configurations"),
+            self.tr("Compare %1 against:").replace("%1", self._documents[left_id].name),
+            labels,
+            0,
+            False,
+        )
+        if not accepted or choice not in labels:
+            return
+        right_id, right_doc = others[labels.index(choice)]
+        diff = compare_setups(left_id, self._documents[left_id], right_id, right_doc)
+        summary = diff.to_dict()["summary"]
+        lines = [
+            self.tr("%1 added · %2 removed · %3 changed · %4 unchanged")
+            .replace("%1", str(summary["added"]))
+            .replace("%2", str(summary["removed"]))
+            .replace("%3", str(summary["changed"]))
+            .replace("%4", str(summary["unchanged"]))
+        ]
+        if diff.desktop_mismatch:
+            lines.append(self.tr("Desktop mismatch: these configurations target different desktop environments."))
+        for item in diff.items:
+            if item.change != "unchanged":
+                lines.append(f"[{item.change}] {item.kind} {item.title}: {item.left_value} -> {item.right_value}")
+        self.comparison_summary_label.setText("\n".join(lines))
+        self.comparison_card.show()
 
     def _import_file(self):
         filename, _filter = QFileDialog.getOpenFileName(self, self.tr("Import configuration"), "", self.tr("JSON files (*.json)"))

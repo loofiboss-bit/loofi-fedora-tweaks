@@ -67,6 +67,13 @@ class DashboardService:
         self._identity: dict[str, str] | None = None
         self._latest = DashboardSnapshot((), {}, 0.0)
         self._cpu_per_core: tuple[float, ...] = ()
+        self._maintenance_cache_key: tuple[tuple[str, int, int], ...] | None = None
+        self._maintenance_cache_value: dict[str, dict[str, object]] | None = None
+
+    def invalidate_maintenance_cache(self) -> None:
+        """Force the next slow tick to re-read persisted maintenance stores."""
+        self._maintenance_cache_key = None
+        self._maintenance_cache_value = None
 
     @property
     def latest_snapshot(self) -> DashboardSnapshot:
@@ -284,6 +291,10 @@ class DashboardService:
                              reason="Intel GPU frequency counters are unavailable")]
 
     def _nvidia(self, identifier: str, label: str, device: Path) -> list[MetricReading]:
+        runtime_status = self._read(device / "power" / "runtime_status")
+        if runtime_status == "suspended":
+            return [self._metric(identifier, "gpu", label, None, "%", str(device), status="unavailable",
+                                 reason="GPU is suspended (not polled to save power)")]
         executable = shutil.which("nvidia-smi")
         if not executable:
             return [self._metric(identifier, "gpu", label, None, "%", str(device), status="unavailable",
@@ -330,8 +341,34 @@ class DashboardService:
         except (ValueError, OverflowError):
             return None
 
+    @staticmethod
+    def _maintenance_stat_signature() -> tuple[tuple[str, int, int], ...] | None:
+        """Return an mtime/size fingerprint for persisted maintenance stores."""
+        from core.state.paths import StatePaths
+
+        paths = StatePaths.from_environment()
+        candidates = (
+            paths.data / "update_overview.json",
+            paths.data / "health_timeline_v12.json",
+            paths.data / "troubleshooting_sessions.json",
+            paths.data / "action_runs.jsonl",
+        )
+        sig: list[tuple[str, int, int]] = []
+        any_existing = False
+        for path in candidates:
+            try:
+                st = path.stat()
+                sig.append((str(path), int(st.st_mtime_ns), int(st.st_size)))
+                any_existing = True
+            except OSError:
+                sig.append((str(path), -1, -1))
+        return tuple(sig) if any_existing else None
+
     def _maintenance(self) -> dict[str, dict[str, object]]:
         """Read saved observations only; never run an update or health scan."""
+        sig = self._maintenance_stat_signature()
+        if sig is not None and sig == self._maintenance_cache_key and self._maintenance_cache_value is not None:
+            return self._maintenance_cache_value
         result: dict[str, dict[str, object]] = {}
         try:
             snapshot = UpdateOverviewService().load()
@@ -407,6 +444,9 @@ class DashboardService:
                 result["activity"] = {"status": "unchecked", "detail": "No saved changes", "sampled_at": None}
         except (OSError, ValueError):
             result["activity"] = {"status": "error", "detail": "Saved activity is unreadable", "sampled_at": None}
+        if sig is not None:
+            self._maintenance_cache_key = sig
+            self._maintenance_cache_value = result
         return result
 
     def collect(self, *, fast: bool = True, slow: bool = True) -> DashboardSnapshot:

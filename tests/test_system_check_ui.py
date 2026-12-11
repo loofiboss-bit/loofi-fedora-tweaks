@@ -116,7 +116,7 @@ class TestSystemCheckPresentation(unittest.TestCase):
                 ["system-check", "health-snapshot"],
             )
             self.assertEqual(state.history[0].new_count, 1)
-            self.assertEqual(state.history[0].resolved_count, 1)
+            self.assertEqual(state.history[0].resolved_count, 0)
             self.assertEqual(state.metrics[0].metric_type, "ram_usage")
             self.assertEqual(state.metrics[0].average, 50.0)
 

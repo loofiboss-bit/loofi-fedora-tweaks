@@ -987,7 +987,7 @@ class ReleaseReadiness:
         checks.append(cls._nvidia_check())
         checks.append(cls._flatpak_check("generic"))
         checks.append(cls._tls_check())
-        if package is not None and (target.key == "45-preview" or mode == "upgrade-plan"):
+        if package is not None and (target.preview or mode == "upgrade-plan"):
             checks.extend(cls._fedora45_upgrade_checks(package))
 
         score = cls._score(checks)

@@ -111,7 +111,9 @@ class KDE44DesktopService:
         guessed = "Unknown"
 
         lowered = resolved.lower()
-        if "sddm" in lowered:
+        if "plasma-login-manager" in lowered:
+            guessed = "plasma-login-manager"
+        elif "sddm" in lowered:
             guessed = "SDDM"
         elif "gdm" in lowered:
             guessed = "GDM"
@@ -128,7 +130,9 @@ class KDE44DesktopService:
         if guessed == "Unknown":
             status_out = cls._run(["systemctl", "status", "display-manager.service", "--no-pager"], timeout=5)
             lowered_status = status_out.lower()
-            if "sddm" in lowered_status:
+            if "plasma-login-manager" in lowered_status:
+                guessed = "plasma-login-manager"
+            elif "sddm" in lowered_status:
                 guessed = "SDDM"
             elif "gdm" in lowered_status:
                 guessed = "GDM"
@@ -155,12 +159,12 @@ class KDE44DesktopService:
         )
 
         if info.session_type.lower() == "x11":
-            info.warnings.append("X11 session detected. Fedora KDE 44 is optimized for Plasma Wayland.")
+            info.warnings.append("X11 session detected. Fedora KDE is optimized for Plasma Wayland.")
         elif info.session_type == "Unknown":
             info.warnings.append("Unable to determine session type.")
 
         if info.display_manager == "GDM":
-            info.warnings.append("GDM detected on a KDE system. SDDM is the expected Plasma login manager.")
+            info.warnings.append("GDM detected on a KDE system. SDDM or plasma-login-manager is the expected Plasma login manager.")
         elif info.display_manager == "Unknown":
             info.warnings.append("Unable to identify the display manager.")
         elif not info.display_manager_active:

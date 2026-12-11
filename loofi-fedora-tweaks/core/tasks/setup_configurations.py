@@ -19,6 +19,10 @@ from core.tweak_commands import values_equal
 from services.software.installed_applications import InstalledApplication, InstalledInventory, validate_ref
 
 SCHEMA = "loofi.setup/v1"
+SCHEMA_V2 = "loofi.setup/v2"
+SUPPORTED_SETUP_SCHEMAS = frozenset({SCHEMA, SCHEMA_V2})
+ALLOWED_SETUP_SOURCES = frozenset({"flathub-user", "flathub-system", "rpmfusion-free", "rpmfusion-nonfree"})
+ALLOWED_SNAPSHOT_KINDS = frozenset({"manual", "pre_upgrade", "post_upgrade"})
 MAX_SETUP_BYTES = 256 * 1024
 MAX_LIBRARY_BYTES = 1024 * 1024
 MAX_SETUP_COUNT = 50
@@ -55,15 +59,66 @@ class SetupDocument:
     name: str
     applications: tuple[SetupApplication, ...]
     profile: TweakProfile
+    sources: tuple[str, ...] = ()
+    origin: Mapping[str, str] | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {"schema": SCHEMA, "name": self.name,
-                "applications": [item.to_dict() for item in self.applications],
-                "profile": self.profile.to_dict()}
+        if not self.sources and not self.origin:
+            return {"schema": SCHEMA, "name": self.name,
+                    "applications": [item.to_dict() for item in self.applications],
+                    "profile": self.profile.to_dict()}
+        payload: dict[str, Any] = {
+            "schema": SCHEMA_V2,
+            "name": self.name,
+            "applications": [item.to_dict() for item in self.applications],
+            "profile": self.profile.to_dict(),
+        }
+        if self.sources:
+            payload["sources"] = list(self.sources)
+        if self.origin:
+            payload["origin"] = {str(k): str(v) for k, v in sorted(self.origin.items())}
+        return payload
 
     @property
     def digest(self) -> str:
         return hashlib.sha256(serialize_setup(self)).hexdigest()
+
+
+@dataclass(frozen=True)
+class SetupLibraryMetadata:
+    """Local-only Blueprint 2.0 lineage and upgrade metadata (never alters portable digest)."""
+
+    created_at: float = 0.0
+    parent_id: str = ""
+    fedora_version: str = ""
+    snapshot_kind: str = "manual"
+    label: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "created_at": self.created_at,
+            "parent_id": self.parent_id,
+            "fedora_version": self.fedora_version,
+            "snapshot_kind": self.snapshot_kind,
+            "label": self.label,
+        }
+
+    @classmethod
+    def from_dict(cls, raw: Mapping[str, Any] | None) -> "SetupLibraryMetadata":
+        if not isinstance(raw, Mapping):
+            return cls()
+        kind = str(raw.get("snapshot_kind", "manual") or "manual")
+        if kind not in ALLOWED_SNAPSHOT_KINDS:
+            kind = "manual"
+        created = raw.get("created_at", 0.0)
+        created_at = float(created) if isinstance(created, (int, float)) and not isinstance(created, bool) and math.isfinite(float(created)) else 0.0
+        return cls(
+            created_at=created_at,
+            parent_id=str(raw.get("parent_id", "") or ""),
+            fedora_version=str(raw.get("fedora_version", "") or ""),
+            snapshot_kind=kind,
+            label=str(raw.get("label", "") or ""),
+        )
 
 
 @dataclass(frozen=True)
@@ -129,18 +184,56 @@ def _parse_app(value: object) -> SetupApplication:
     return SetupApplication(source, app_id, ref, installation, source_hint, name)
 
 
+def _parse_sources(value: object) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list) or len(value) > len(ALLOWED_SETUP_SOURCES):
+        raise ValueError("Setup sources list is invalid.")
+    parsed: list[str] = []
+    for item in value:
+        source_id = _clean_text(item, label="source", limit=32)
+        if source_id not in ALLOWED_SETUP_SOURCES:
+            raise ValueError(f"Setup source '{source_id}' is not supported.")
+        if source_id not in parsed:
+            parsed.append(source_id)
+    return tuple(parsed)
+
+
+def _parse_origin(value: object) -> dict[str, str] | None:
+    if value is None:
+        return None
+    allowed_keys = {"fedora_version", "desktop", "deployment_mode", "snapshot_kind"}
+    if not isinstance(value, dict) or set(value) - allowed_keys:
+        raise ValueError("Setup origin metadata contains unsupported fields.")
+    result: dict[str, str] = {}
+    for key, raw in value.items():
+        cleaned = _clean_text(raw, label=f"origin {key}", limit=64, required=False)
+        if key == "snapshot_kind" and cleaned and cleaned not in ALLOWED_SNAPSHOT_KINDS:
+            raise ValueError("Setup origin snapshot_kind is invalid.")
+        if cleaned:
+            result[key] = cleaned
+    return result or None
+
+
 def parse_setup(data: bytes) -> SetupDocument:
-    """Parse a closed portable format; embedded settings reuse the profile schema."""
+    """Parse a closed portable format (v1 or opt-in v2); embedded settings reuse the profile schema."""
     if not isinstance(data, bytes) or len(data) > MAX_SETUP_BYTES:
         raise ValueError("Setup file exceeds the size limit.")
     try:
         payload = json.loads(data.decode("utf-8"), object_pairs_hook=_unique_object)
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise ValueError("Setup file is not valid UTF-8 JSON.") from exc
-    if not isinstance(payload, dict) or set(payload) != {"schema", "name", "applications", "profile"}:
+    if not isinstance(payload, dict):
         raise ValueError("Setup file has an unsupported structure.")
-    if payload["schema"] != SCHEMA:
+    schema = payload.get("schema")
+    if schema not in SUPPORTED_SETUP_SCHEMAS:
+        if set(payload) != {"schema", "name", "applications", "profile"}:
+            raise ValueError("Setup file has an unsupported structure.")
         raise ValueError("Unsupported setup version.")
+    base_keys = {"schema", "name", "applications", "profile"}
+    allowed_keys = base_keys if schema == SCHEMA else (base_keys | {"sources", "origin"})
+    if not base_keys.issubset(payload) or (set(payload) - allowed_keys):
+        raise ValueError("Setup file has an unsupported structure.")
     name = _clean_text(payload["name"], label="name", limit=128)
     raw_apps = payload["applications"]
     if not isinstance(raw_apps, list) or len(raw_apps) > MAX_APPLICATIONS:
@@ -153,7 +246,9 @@ def parse_setup(data: bytes) -> SetupDocument:
     if not isinstance(raw_profile, dict):
         raise ValueError("Setup settings profile is invalid.")
     profile = parse_profile(json.dumps(raw_profile, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-    return SetupDocument(name, applications, profile)
+    sources = _parse_sources(payload.get("sources")) if schema == SCHEMA_V2 else ()
+    origin = _parse_origin(payload.get("origin")) if schema == SCHEMA_V2 else None
+    return SetupDocument(name, applications, profile, sources=sources, origin=origin)
 
 
 def serialize_setup(document: SetupDocument) -> bytes:
@@ -288,21 +383,52 @@ class SetupLibrary:
         except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
             raise ValueError("Setup library is unreadable.") from exc
         if (not isinstance(payload, dict) or payload.get("schema_id") != "loofi.setup-library"
-                or type(payload.get("schema_version")) is not int or payload["schema_version"] != 1
+                or type(payload.get("schema_version")) is not int or payload["schema_version"] not in {1, 2}
                 or not isinstance(payload.get("setups"), list) or len(payload["setups"]) > MAX_SETUP_COUNT):
             raise ValueError("Setup library format is invalid or unsupported.")
+        schema_version = int(payload["schema_version"])
+        allowed_record_keys = {"id", "document"} if schema_version == 1 else {"id", "document", "metadata"}
         records = []
         for item in payload["setups"]:
-            if not isinstance(item, dict) or set(item) != {"id", "document"} or not isinstance(item["id"], str):
+            if (not isinstance(item, dict) or not {"id", "document"}.issubset(item)
+                    or (set(item) - allowed_record_keys) or not isinstance(item["id"], str)):
                 raise ValueError("Setup library contains an invalid record.")
             doc = parse_setup(json.dumps(item["document"], ensure_ascii=False, separators=(",", ":")).encode())
             digest = doc.digest
             if item["id"] != digest:
                 raise ValueError("Setup library identity does not match its contents.")
-            records.append({"id": digest, "document": doc.to_dict()})
+            record: dict[str, Any] = {"id": digest, "document": doc.to_dict()}
+            if "metadata" in item and isinstance(item["metadata"], dict):
+                record["metadata"] = SetupLibraryMetadata.from_dict(item["metadata"]).to_dict()
+            records.append(record)
         if len({item["id"] for item in records}) != len(records):
             raise ValueError("Setup library contains duplicate records.")
         return records
+
+    def _read_active_reference(self) -> str:
+        if self.path.is_symlink() or not self.path.exists():
+            return ""
+        try:
+            payload = json.loads(self.path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError):
+            return ""
+        if not isinstance(payload, dict) or payload.get("schema_version") != 2:
+            return ""
+        ref = payload.get("active_reference_id", "")
+        return ref if isinstance(ref, str) else ""
+
+    def _write_library(self, records: list[dict[str, Any]], *, active_reference_id: str = "") -> None:
+        uses_v2 = bool(active_reference_id) or any("metadata" in item for item in records)
+        payload: dict[str, Any] = {
+            "schema_id": "loofi.setup-library",
+            "schema_version": 2 if uses_v2 else 1,
+            "setups": records,
+        }
+        if uses_v2 and active_reference_id:
+            payload["active_reference_id"] = active_reference_id
+        if _encoded_json_size(payload) > MAX_LIBRARY_BYTES:
+            raise ValueError("Setup library exceeds the size limit.")
+        atomic_write_json(self.path, payload, mode=0o600)
 
     def list(self, query: str = "") -> tuple[tuple[str, SetupDocument], ...]:
         needle = query.strip().casefold()
@@ -322,30 +448,100 @@ class SetupLibrary:
                 return document
         raise ValueError("Setup was not found in the local library.")
 
-    def add(self, document: SetupDocument) -> str:
+    def add(
+        self,
+        document: SetupDocument,
+        *,
+        parent_id: str = "",
+        fedora_version: str = "",
+        snapshot_kind: str = "manual",
+        label: str = "",
+        created_at: float | None = None,
+    ) -> str:
         parsed = parse_setup(serialize_setup(document))
         identifier = parsed.digest
+        if snapshot_kind not in ALLOWED_SNAPSHOT_KINDS:
+            raise ValueError("Setup snapshot_kind is invalid.")
+        has_meta = bool(parent_id or fedora_version or label or snapshot_kind != "manual" or created_at is not None)
         with advisory_lock(self.path):
             records = self._read()
+            active_ref = self._read_active_reference()
             if any(item["id"] == identifier for item in records):
                 return identifier
             if len(records) >= MAX_SETUP_COUNT:
                 raise ValueError("Setup library is full; remove an entry before adding another.")
-            payload = {"schema_id": "loofi.setup-library", "schema_version": 1,
-                       "setups": records + [{"id": identifier, "document": parsed.to_dict()}]}
-            if _encoded_json_size(payload) > MAX_LIBRARY_BYTES:
-                raise ValueError("Setup library exceeds the size limit.")
-            atomic_write_json(self.path, payload, mode=0o600)
+            entry: dict[str, Any] = {"id": identifier, "document": parsed.to_dict()}
+            if has_meta:
+                entry["metadata"] = SetupLibraryMetadata(
+                    created_at=float(created_at if created_at is not None else time.time()),
+                    parent_id=parent_id,
+                    fedora_version=fedora_version,
+                    snapshot_kind=snapshot_kind,
+                    label=label,
+                ).to_dict()
+            self._write_library(records + [entry], active_reference_id=active_ref)
         return identifier
+
+    def metadata(self, setup_id: str) -> SetupLibraryMetadata:
+        for item in self._read():
+            if item["id"] == setup_id:
+                return SetupLibraryMetadata.from_dict(item.get("metadata"))
+        raise ValueError("Setup was not found in the local library.")
+
+    def history(self, setup_id: str) -> tuple[tuple[str, SetupDocument, SetupLibraryMetadata], ...]:
+        """Return version lineage from newest (`setup_id`) back through `parent_id` links."""
+        records = {item["id"]: item for item in self._read()}
+        if setup_id not in records:
+            raise ValueError("Setup was not found in the local library.")
+        chain: list[tuple[str, SetupDocument, SetupLibraryMetadata]] = []
+        visited: set[str] = set()
+        current_id = setup_id
+        while current_id and current_id in records and current_id not in visited:
+            visited.add(current_id)
+            item = records[current_id]
+            doc = parse_setup(json.dumps(item["document"], ensure_ascii=False).encode())
+            meta = SetupLibraryMetadata.from_dict(item.get("metadata"))
+            chain.append((current_id, doc, meta))
+            current_id = meta.parent_id
+        return tuple(chain)
+
+    def get_active_reference(self) -> str:
+        ref = self._read_active_reference()
+        if not ref:
+            return ""
+        ids = {item["id"] for item in self._read()}
+        return ref if ref in ids else ""
+
+    def set_active_reference(self, setup_id: str | None) -> None:
+        with advisory_lock(self.path):
+            records = self._read()
+            if setup_id is not None and not any(item["id"] == setup_id for item in records):
+                raise ValueError("Setup was not found in the local library.")
+            self._write_library(records, active_reference_id=setup_id or "")
+
+    def upgrade_checkpoints(self) -> dict[str, tuple[str, SetupDocument, SetupLibraryMetadata]]:
+        """Return the latest pre_upgrade and post_upgrade entries if saved."""
+        found: dict[str, tuple[str, SetupDocument, SetupLibraryMetadata]] = {}
+        for item in self._read():
+            meta = SetupLibraryMetadata.from_dict(item.get("metadata"))
+            if meta.snapshot_kind not in {"pre_upgrade", "post_upgrade"}:
+                continue
+            doc = parse_setup(json.dumps(item["document"], ensure_ascii=False).encode())
+            existing = found.get(meta.snapshot_kind)
+            if existing is None or meta.created_at >= existing[2].created_at:
+                found[meta.snapshot_kind] = (item["id"], doc, meta)
+        return found
 
     def remove(self, setup_id: str) -> None:
         with advisory_lock(self.path):
             records = self._read()
+            active_ref = self._read_active_reference()
             remaining = [item for item in records if item["id"] != setup_id]
             if len(remaining) == len(records):
                 raise ValueError("Setup was not found in the local library.")
-            atomic_write_json(self.path, {"schema_id": "loofi.setup-library", "schema_version": 1,
-                                          "setups": remaining}, mode=0o600)
+            if active_ref == setup_id:
+                active_ref = ""
+            self._write_library(remaining, active_reference_id=active_ref)
 
 
 class SetupProgressStore:
@@ -447,6 +643,23 @@ class SetupProgressStore:
             else:
                 record["status"] = "running"
             self._write(records, protected_id=run_id)
+
+    def prune_inactive(self, *, keep_recent: int = 10) -> int:
+        """Safely prune completed or abandoned partial runs so the 30-record store cannot deadlock."""
+        with advisory_lock(self.path):
+            records = list(self.list())
+            active = [item for item in records if item.get("status") == "running"]
+            inactive = [item for item in records if item.get("status") != "running"]
+            retained_inactive = inactive[-max(0, keep_recent) :] if keep_recent > 0 else []
+            kept = sorted(active + retained_inactive, key=lambda item: float(item.get("started_at", 0.0)))
+            removed = len(records) - len(kept)
+            if removed > 0:
+                atomic_write_json(
+                    self.path,
+                    {"schema_id": "loofi.setup-runs", "schema_version": 1, "runs": kept},
+                    mode=0o600,
+                )
+            return removed
 
     def _write(self, records: List[dict[str, Any]], *, protected_id: str) -> None:
         kept: List[dict[str, Any]] = records.copy()

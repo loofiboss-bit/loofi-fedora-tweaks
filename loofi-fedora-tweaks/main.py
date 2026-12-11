@@ -213,8 +213,10 @@ def main(argv: list[str] | None = None):
 
             # Install the centralized error handler before runtime dispatch.
             from utils.error_handler import install_error_handler
+            from utils.i18n import I18nManager
 
             install_error_handler()
+            I18nManager.set_locale(app, I18nManager.get_preferred_locale())
 
             # Always load structural styling; ThemeManager only changes palette tokens.
             theme_name = _startup_theme_name()

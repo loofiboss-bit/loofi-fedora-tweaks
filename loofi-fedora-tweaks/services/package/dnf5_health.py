@@ -74,10 +74,14 @@ class DNF5HealthService:
     REPO_PATHS = (
         "/etc/yum.repos.d/*.repo",
         "/etc/dnf/repos.d/*.repo",
+        "/usr/share/dnf5/repos.d/*.repo",
+        "/usr/share/yum.repos.d/*.repo",
     )
 
     @staticmethod
     def _run(cmd: List[str], timeout: int = 12) -> subprocess.CompletedProcess[str] | None:
+        from core.executor.command_policy import c_locale_env
+
         try:
             return subprocess.run(
                 cmd,
@@ -85,6 +89,7 @@ class DNF5HealthService:
                 text=True,
                 check=False,
                 timeout=timeout,
+                env=c_locale_env(),
             )
         except (subprocess.TimeoutExpired, subprocess.SubprocessError, OSError) as exc:
             logger.debug("Package health probe failed for %s: %s", cmd, exc)

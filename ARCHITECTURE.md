@@ -1,6 +1,6 @@
 # Loofi Fedora Tweaks Architecture
 
-> Active architecture reference, updated for v36.2.0 "Blueprint" (Fedora 44 & 45).
+> Active architecture reference, updated for v37.1.0 "Nexus" (Fedora 44 & 45).
 > Physical GNOME, KDE, and screen-reader qualification remains separately documented as unverified.
 
 ## Product boundary

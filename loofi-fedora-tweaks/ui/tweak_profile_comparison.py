@@ -44,10 +44,15 @@ class ProfileComparisonDialog(QDialog):
         self.rows.setWordWrap(True)
         layout.addWidget(self.rows)
         self.action_buttons: list[QPushButton] = []
+        side_labels = {
+            "left": (self.tr("Edit left copy…"), self.tr("Review left profile…")),
+            "right": (self.tr("Edit right copy…"), self.tr("Review right profile…")),
+        }
         for combo, side in ((self.left, "left"), (self.right, "right")):
             actions = QHBoxLayout()
-            for operation, text in (("edit", f"Edit {side} copy…"), ("review", f"Review {side} profile…")):
-                button = QPushButton(self.tr(text))
+            edit_label, review_label = side_labels[side]
+            for operation, button_text in (("edit", edit_label), ("review", review_label)):
+                button = QPushButton(button_text)
                 button.setAutoDefault(False)
                 button.clicked.connect(lambda _checked=False, chosen=combo, action=operation: self._choose(chosen, action))
                 actions.addWidget(button)

@@ -602,10 +602,8 @@ class OverviewPage(QWidget, PluginInterface):
         self._last_next_steps = suggestions
         if [(step.id, step.route, step.context) for step in suggestions] == [(step.id, step.route, step.context) for step in previous]:
             for row, step in zip(self._next_step_rows, suggestions):
-                detail = self.tr(step.reason)
-                if step.sampled_at is not None:
-                    detail += " · " + _format_time(step.sampled_at)
-                row.layout().itemAt(0).widget().setText(self.tr(step.title))
+                detail = self._format_insight_detail(step)
+                row.layout().itemAt(0).widget().setText(self._format_insight_title(step))
                 row.layout().itemAt(1).widget().setText(detail)
                 row.layout().itemAt(2).widget().setAccessibleDescription(detail)
             return
@@ -620,12 +618,10 @@ class OverviewPage(QWidget, PluginInterface):
             row = QWidget(self.next_steps_card)
             layout = QVBoxLayout(row)
             layout.setContentsMargins(0, 0, 0, 0)
-            label = QLabel(self.tr(step.title))
+            label = QLabel(self._format_insight_title(step))
             label.setWordWrap(True)
             label.setTextFormat(Qt.TextFormat.PlainText)
-            detail = self.tr(step.reason)
-            if step.sampled_at is not None:
-                detail += " · " + _format_time(step.sampled_at)
+            detail = self._format_insight_detail(step)
             reason = QLabel(detail)
             reason.setWordWrap(True)
             reason.setTextFormat(Qt.TextFormat.PlainText)
@@ -638,6 +634,28 @@ class OverviewPage(QWidget, PluginInterface):
             layout.addWidget(button)
             self.next_steps_card.add_widget(row)
             self._next_step_rows.append(row)
+
+    def _format_insight_title(self, step) -> str:
+        title = self.tr(step.title)
+        severity = str(getattr(step, "severity", "info") or "info")
+        if severity == "critical":
+            return f"[{self.tr('Critical')}] {title}"
+        if severity == "attention":
+            return f"[{self.tr('Attention')}] {title}"
+        return title
+
+    def _format_insight_detail(self, step) -> str:
+        parts = [self.tr(step.reason)]
+        if step.sampled_at is not None:
+            parts.append(_format_time(step.sampled_at))
+        evidence = getattr(step, "evidence", ()) or ()
+        if evidence:
+            summary = ", ".join(f"{self.tr(str(k))}: {v}" for k, v in evidence[:2])
+            parts.append(summary)
+        benefit = str(getattr(step, "benefit", "") or "")
+        if benefit:
+            parts.append(self.tr(benefit))
+        return " · ".join(part for part in parts if part)
 
     def _request_next_step(self, route: str, context: dict) -> None:
         if context:

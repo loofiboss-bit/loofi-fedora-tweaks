@@ -155,7 +155,6 @@ class HardwareTab(QWidget, PluginInterface):
         self.btn_refresh_bt.clicked.connect(self.refresh_status)
         buttons.addWidget(self.btn_refresh_bt)
         layout.addLayout(buttons)
-        QTimer.singleShot(0, self.refresh_status)
         return typing.cast(QGroupBox, card)
 
     def refresh_status(self: typing.Any) -> None:

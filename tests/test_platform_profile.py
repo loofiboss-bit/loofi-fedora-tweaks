@@ -120,9 +120,9 @@ def test_platform_profile_silverblue(tmp_path: Path):
     assert profile.deployment_backend == DeploymentBackend.RPM_OSTREE
     assert profile.is_atomic is True
     assert profile.reboot_pending is True
-    assert profile.is_supported_release is True
+    assert profile.is_supported_release is False
     assert profile.package_manager_name == "rpm-ostree"
-    assert profile.support_status == "supported"
+    assert profile.support_status == "unknown"
 
 
 def test_platform_profile_bootc(tmp_path: Path):
@@ -153,7 +153,7 @@ def test_platform_profile_preview_release(tmp_path: Path):
     os_release = tmp_path / "os-release"
     os_release.write_text(
         'ID=fedora\n'
-        'VERSION_ID=45\n'
+        'VERSION_ID=46\n'
     )
     profile = detect_platform_profile(
         os_release_path=os_release,
@@ -161,7 +161,7 @@ def test_platform_profile_preview_release(tmp_path: Path):
         bootc_booted_path=tmp_path / "nonexistent",
         env={},
     )
-    assert profile.fedora_version == 45
+    assert profile.fedora_version == 46
     assert profile.is_supported_release is False
     assert profile.is_preview_release is True
 

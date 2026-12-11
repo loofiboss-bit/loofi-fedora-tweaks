@@ -42,6 +42,11 @@
   </provides>
 
   <releases>
+    <release version="37.1.0" date="2026-12-11" type="stable">
+      <description>
+        <p>Nexus 37.1.0: Fedora 45 stable target promotion, unified read-only SystemContext and explainable local System Insights, Blueprint 2.0 (lineage, side-by-side diff, reference drift, external-change attribution, conflict detection, selective restore), Smart Troubleshooting with subsystem ChangeJournal correlation, KDE Plasma 6 fixes, performance &amp; security hardening, and Swedish (sv) localization for Everyday workflows.</p>
+      </description>
+    </release>
     <release version="36.2.0" date="2026-11-18" type="stable">
       <description>
         <p>Blueprint 36.2.0: Fedora 45 and KDE Plasma 6 enhancements, Qt/AT-SPI scroll stabilization, unified Overview/Tweaks/Updates/Activity UX, side-by-side Blueprint diffs, and retired legacy compatibility layers.</p>

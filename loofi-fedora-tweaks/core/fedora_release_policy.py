@@ -63,4 +63,4 @@ class FedoraReleasePolicy:
         )
 
 
-FEDORA_RELEASE_POLICY = FedoraReleasePolicy()
+FEDORA_RELEASE_POLICY = FedoraReleasePolicy.fedora45_qualified()

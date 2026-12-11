@@ -79,6 +79,7 @@ jobs:
             echo "::error::Version mismatch! version.py=$PY_VER, .spec=$SPEC_VER"
             exit 1
           fi
+          python3 scripts/bump_version.py --check
 
       - name: Validate release tag identity
         id: tag_identity
@@ -653,6 +654,7 @@ jobs:
       COPR_PROJECT: "loofi-fedora-tweaks"
       COPR_PACKAGE: "loofi-fedora-tweaks"
       COPR_CHROOT: "fedora-44-x86_64"
+      COPR_EXTRA_CHROOT: "fedora-45-x86_64"
     steps:
       - name: Install dependencies
         run: |
@@ -713,12 +715,14 @@ jobs:
             exit 1
           fi
 
-          if ! printf '%s\n' ${AVAILABLE_CHROOTS} | grep -Fxq "${COPR_CHROOT}"; then
-            echo "::error::Required COPR chroot ${COPR_CHROOT} is not configured on ${COPR_OWNER}/${COPR_PROJECT}"
-            echo "Available chroots: ${AVAILABLE_CHROOTS}"
-            exit 1
-          fi
-          echo "Verified exact COPR chroot: ${COPR_CHROOT}"
+          for required_chroot in "${COPR_CHROOT}" "${COPR_EXTRA_CHROOT}"; do
+            if ! printf '%s\n' ${AVAILABLE_CHROOTS} | grep -Fxq "${required_chroot}"; then
+              echo "::error::Required COPR chroot ${required_chroot} is not configured on ${COPR_OWNER}/${COPR_PROJECT}"
+              echo "Available chroots: ${AVAILABLE_CHROOTS}"
+              exit 1
+            fi
+          done
+          echo "Verified exact COPR chroots: ${COPR_CHROOT}, ${COPR_EXTRA_CHROOT}"
 
       - name: Test COPR auth
         run: |
@@ -740,8 +744,8 @@ jobs:
             exit 1
           fi
           echo "Submitting ${SRPM} (v${VER}) to COPR project ${COPR_OWNER}/${COPR_PROJECT}"
-          echo "Target chroot: ${COPR_CHROOT}"
-          COPR_OUT=$(copr-cli build "${COPR_OWNER}/${COPR_PROJECT}" "${SRPM}" --chroot "${COPR_CHROOT}" 2>&1)
+          echo "Target chroots: ${COPR_CHROOT}, ${COPR_EXTRA_CHROOT}"
+          COPR_OUT=$(copr-cli build "${COPR_OWNER}/${COPR_PROJECT}" "${SRPM}" --chroot "${COPR_CHROOT}" --chroot "${COPR_EXTRA_CHROOT}" 2>&1)
           echo "${COPR_OUT}"
 
           BUILD_ID=$(printf '%s\n' "$COPR_OUT" | sed -nE 's/.*Created builds?:[[:space:]]*([0-9]+).*/\1/p' | tail -1)

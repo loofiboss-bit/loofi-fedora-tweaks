@@ -57,7 +57,14 @@ _SHELL_ROUTES: tuple[ShellRoute, ...] = (
         "Health",
         "maintenance-health",
         "utility:fix",
-        "Diagnose a symptom and run reviewed maintenance.",
+        "Diagnose a symptom, inspect system checks, and run reviewed maintenance.",
+    ),
+    ShellRoute(
+        "setup",
+        "Blueprint",
+        "settings",
+        "setup",
+        "Save, compare, detect drift, and selectively restore your Fedora configuration.",
     ),
     ShellRoute(
         "activity", "Activity", "history", "activity",

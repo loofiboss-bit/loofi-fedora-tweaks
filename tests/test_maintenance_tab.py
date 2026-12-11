@@ -620,7 +620,7 @@ class TestActionCenterSubTab(unittest.TestCase):
 
         tab = _mt._ActionCenterSubTab()
 
-        service.candidates_from_readiness.assert_called_with("44")
+        service.candidates_from_readiness.assert_called_with("45")
         self.assertEqual(tab._items[0].id, "readiness-test")
 
     @patch("core.actions.center.ActionCenterService")
@@ -718,7 +718,7 @@ class TestActionCenterSubTab(unittest.TestCase):
         orchestrator.plan.assert_called_once_with(
             "restart-failed-service",
             {"service": "broken.service"},
-            target="44",
+            target="45",
         )
 
     @patch("core.actions.center.ActionCenterService")
@@ -751,7 +751,7 @@ class TestActionCenterSubTab(unittest.TestCase):
 
         tab._plan_selected()
 
-        orchestrator.plan.assert_called_once_with("dnf-clean-all", {}, target="44")
+        orchestrator.plan.assert_called_once_with("dnf-clean-all", {}, target="45")
         orchestrator.prepare_run.assert_not_called()
         tab.run_button.setEnabled.assert_called_with(True)
 

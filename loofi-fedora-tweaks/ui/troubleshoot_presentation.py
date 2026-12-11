@@ -62,6 +62,9 @@ SYMPTOMS = (
     ("input_problem", "Keyboard or touchpad problem", "input_problem", "Only device counts and available KDE settings are checked; no input is recorded."),
     ("printer_problem", "Printer or print queue problem", "printer_problem", "Only aggregate queue state is checked. No test page is printed and no queue is changed."),
     ("system_slow", "The system feels slow", "system_slow", ""),
+    ("slow_boot", "Slow startup or boot", "boot_or_deployment", "Reads systemd-analyze timing and failed services without changing boot settings."),
+    ("graphics_plasma", "Graphics or KDE Plasma problem", "graphics_plasma_problem", "Reads display, portal, failed services, and recent changes without changing drivers."),
+    ("post_change", "Problem after update or setting change", "post_change_regression", "Inspects recent changes, failed services, and pending reboots. Timing alone does not prove cause."),
     ("storage_full", "Storage is full", "storage_pressure", ""),
     (
         "something_else",
@@ -78,4 +81,11 @@ SESSION_STATUS = {
     "failed": ("Failed", "error"),
 }
 
-__all__ = ["SESSION_STATUS", "SOURCE_LABELS", "STATE_LABELS", "SYMPTOMS"]
+CLAIM_LABELS = {
+    "verified_observation": "Verified observation",
+    "possible_correlation": "Possible correlation",
+    "hypothesis": "Hypothesis",
+    "verified_resolution": "Verified resolution",
+}
+
+__all__ = ["CLAIM_LABELS", "SESSION_STATUS", "SOURCE_LABELS", "STATE_LABELS", "SYMPTOMS"]

@@ -51,8 +51,9 @@ def _isolated_xdg():
 def _clear_lru_caches():
     """Clear all lru_cache functions before each test for isolation."""
     try:
-        from services.system.system import cached_which
+        from services.system.system import SystemManager, cached_which
         cached_which.cache_clear()
+        SystemManager.invalidate_platform_cache()
     except ImportError:
         pass
     try:
@@ -73,8 +74,9 @@ def _clear_lru_caches():
     yield
     # Clear again after test so the next test starts clean
     try:
-        from services.system.system import cached_which
+        from services.system.system import SystemManager, cached_which
         cached_which.cache_clear()
+        SystemManager.invalidate_platform_cache()
     except ImportError:
         pass
     try:

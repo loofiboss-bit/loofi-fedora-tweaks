@@ -31,6 +31,8 @@ class TestTroubleshootingProfiles(unittest.TestCase):
                 "display_problem",
                 "input_problem",
                 "printer_problem",
+                "graphics_plasma_problem",
+                "post_change_regression",
             ),
         )
         self.assertEqual(require_profile("application_failed").version, 2)

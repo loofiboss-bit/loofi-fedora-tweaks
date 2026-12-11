@@ -20,6 +20,7 @@ import hashlib
 import json
 import logging
 import os
+import tempfile
 from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -72,9 +73,8 @@ class AuditLogger:
         try:
             self._log_dir.mkdir(parents=True, exist_ok=True)
         except OSError:
-            # Tests and sandboxed runs may block writes to HOME.
-            self._log_dir = Path("/tmp/loofi-fedora-tweaks")
-            self._log_dir.mkdir(parents=True, exist_ok=True)
+            # Tests and sandboxed runs may block writes to HOME; use a private 0700 temp directory.
+            self._log_dir = Path(tempfile.mkdtemp(prefix="loofi-audit-"))
         self._log_path = self._log_dir / "audit.jsonl"
 
         # Set up rotating file handler

@@ -24,6 +24,21 @@ class FixWorkflowPage(TroubleshootWidget):
         self.setObjectName("fixWorkflowPage")
         self.setAccessibleName(self.tr("Fix Fedora problems"))
         self.setAccessibleDescription(self.tr("Choose a symptom, review findings, and follow one safe next step."))
+
+        check_card = Card(
+            self.tr("System Check & Health Trends"),
+            self.tr("Run a full read-only health check, compare saved snapshots, and review recurring trends."),
+        )
+        check_card.setObjectName("healthSystemCheckCard")
+        self.open_system_check_button = QPushButton(self.tr("Open System Check & Trends"))
+        self.open_system_check_button.setObjectName("healthOpenSystemCheck")
+        self.open_system_check_button.setAccessibleName(self.tr("Open System Check and Health Trends"))
+        self.open_system_check_button.clicked.connect(
+            lambda _checked=False: self.routeRequested.emit("maintenance:health-timeline", {})
+        )
+        check_card.add_widget(self.open_system_check_button)
+        self.scaffold.add_widget(check_card)
+
         maintenance = Card(
             self.tr("Everyday maintenance"),
             self.tr("Run one reviewed operation and see its verified result here."),

@@ -92,9 +92,16 @@ class HardwareManager:
         nvidia_present = os.path.exists("/proc/driver/nvidia") or \
             cached_which("nvidia-smi") is not None
 
-        # Check for integrated GPU as well
-        intel_present = any("intel" in p.lower() for p in glob.glob("/sys/class/drm/card*/device/vendor"))
-        amd_igpu = os.path.exists("/sys/class/drm/card0/device/driver/module/drivers/pci:amdgpu")
+        # Check for integrated GPU by reading actual PCI vendor IDs from sysfs.
+        vendor_ids: set[str] = set()
+        for vendor_path in glob.glob("/sys/class/drm/card*/device/vendor"):
+            try:
+                with open(vendor_path, "r", encoding="utf-8") as fh:
+                    vendor_ids.add(fh.read().strip().lower())
+            except OSError:
+                continue
+        intel_present = "0x8086" in vendor_ids
+        amd_igpu = "0x1002" in vendor_ids or os.path.exists("/sys/class/drm/card0/device/driver/module/drivers/pci:amdgpu")
 
         return nvidia_present and (intel_present or amd_igpu)
 

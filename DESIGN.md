@@ -41,7 +41,7 @@ spacing scale is 4, 8, 12, 16, 24, 32 logical pixels. Minimum control height is
 36; navigation rows are at least 44. Content remains bounded to 1120 pixels.
 Reading text wraps; numerical values retain explicit units and provenance.
 
-The sidebar contains Overview, Tweaks, Apps, Updates, Health, Activity, and an
+The sidebar contains Overview, Tweaks, Apps, Updates, Health, Blueprint, Activity, and an
 explicit Tools disclosure. Tools contains System, Storage, Network, Security,
 and Logs. Settings stays at the bottom. Search belongs to the page header and
 Ctrl+K. Narrow windows use icon navigation with accessible names and tooltips.

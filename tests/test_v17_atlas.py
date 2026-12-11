@@ -144,22 +144,6 @@ class TestPerformanceTabImport(unittest.TestCase):
 
 
 
-class TestLogsTabImport(unittest.TestCase):
-    """Test that LogsTab module structure is sound."""
-
-    @patch("utils.smart_logs.SmartLogViewer")
-    def test_get_error_summary(self, mock_viewer):
-        mock_viewer.get_error_summary = MagicMock()
-        mock_viewer.get_error_summary("24h")
-        mock_viewer.get_error_summary.assert_called_once_with("24h")
-
-    @patch("utils.smart_logs.SmartLogViewer")
-    def test_get_unit_list(self, mock_viewer):
-        mock_viewer.get_unit_list = MagicMock(return_value=["sshd.service", "NetworkManager.service"])
-        units = mock_viewer.get_unit_list()
-        self.assertEqual(len(units), 2)
-
-
 class TestNetworkTabOverhaul(unittest.TestCase):
     """Test that the overhauled NetworkTab uses BaseTab."""
 

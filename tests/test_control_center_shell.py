@@ -57,7 +57,7 @@ class TestControlCenterShell(unittest.TestCase):
     def test_overview_is_default_but_tweak_workflow_remains_lazy(self):
         window, prefs, _, _ = self.build_window()
         self.assertEqual(window._active_route_id, "overview")
-        self.assertEqual(window.sidebar.destination_ids(), ("overview", "tune", "install", "update", "fix", "activity"))
+        self.assertEqual(window.sidebar.destination_ids(), ("overview", "tune", "install", "update", "fix", "setup", "activity"))
         self.assertIsInstance(window._real_widget_for_entry(window._sidebar_index["overview"]), OverviewPage)
         self.assertIsNone(window._sidebar_index["utility_tune"].page_widget.get_real_widget())
         self.assertEqual(prefs["last_route_id"], "overview")

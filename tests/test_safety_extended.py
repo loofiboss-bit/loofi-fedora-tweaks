@@ -45,7 +45,7 @@ class TestCheckDnfLock(unittest.TestCase):
         result = SafetyManager.check_dnf_lock()
         self.assertTrue(result)
         mock_check_call.assert_called_once_with(
-            ["pgrep", "-f", "dnf|yum|rpm"],
+            ["pgrep", "-x", "dnf5|dnf|yum|rpm-ostree"],
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             timeout=10,
@@ -101,7 +101,7 @@ class TestCheckDnfLock(unittest.TestCase):
         """Pgrep uses the pattern 'dnf|yum|rpm' to find processes."""
         SafetyManager.check_dnf_lock()
         cmd = mock_check_call.call_args[0][0]
-        self.assertEqual(cmd, ["pgrep", "-f", "dnf|yum|rpm"])
+        self.assertEqual(cmd, ["pgrep", "-x", "dnf5|dnf|yum|rpm-ostree"])
 
     @patch("services.security.safety.subprocess.check_call", return_value=0)
     @patch("os.path.exists", return_value=False)

@@ -97,7 +97,7 @@ class TestPhase6UiAdapters(unittest.TestCase):
         orchestrator.plan.assert_called_once_with(
             "restart-failed-service",
             {"service": "broken.service"},
-            target="44",
+            target="45",
         )
 
         item.manual_only = True

@@ -204,8 +204,52 @@ class WaylandDisplayManager:
         return displays
 
     @staticmethod
+    def _parse_kscreen_json(output: str) -> List[DisplayInfo]:
+        """Parse structured ``kscreen-doctor --json`` output cleanly."""
+        import json
+
+        try:
+            payload = json.loads(output)
+        except (ValueError, TypeError):
+            return []
+        outputs = payload.get("outputs") if isinstance(payload, dict) else None
+        if not isinstance(outputs, list):
+            return []
+        displays: List[DisplayInfo] = []
+        for entry in outputs:
+            if not isinstance(entry, dict):
+                continue
+            name = str(entry.get("name") or entry.get("id") or "unknown")
+            enabled = bool(entry.get("enabled", False))
+            priority = entry.get("priority")
+            primary = bool(entry.get("primary", False) or priority == 1)
+            scale = float(entry.get("scale", 1.0) or 1.0)
+            pos_raw = entry.get("pos") or {}
+            position = (int(pos_raw.get("x", 0)), int(pos_raw.get("y", 0))) if isinstance(pos_raw, dict) else (0, 0)
+            resolution = ""
+            size_raw = entry.get("size") or {}
+            if isinstance(size_raw, dict) and size_raw.get("width") and size_raw.get("height"):
+                resolution = f"{int(size_raw['width'])}x{int(size_raw['height'])}"
+            displays.append(
+                DisplayInfo(
+                    name=name,
+                    resolution=resolution,
+                    scale=scale,
+                    primary=primary,
+                    enabled=enabled,
+                    position=position,
+                )
+            )
+        return displays
+
+    @staticmethod
     def _parse_kscreen_outputs(output: str) -> List[DisplayInfo]:
-        """Parse kscreen-doctor --outputs output."""
+        """Parse kscreen-doctor output (JSON preferred, text fallback)."""
+        stripped_root = output.lstrip()
+        if stripped_root.startswith("{"):
+            parsed = WaylandDisplayManager._parse_kscreen_json(output)
+            if parsed:
+                return parsed
         displays: List[DisplayInfo] = []
         current: Optional[DisplayInfo] = None
         for line in output.splitlines():
