@@ -288,9 +288,33 @@ _HARDWARE_PROFILES = (
     TroubleshootingProfile("printer_problem", "Printer or print queue problem", (SourceBudget("printer-state", 15.0),), 15.0),
 )
 
+_NEXUS_PROFILES = (
+    TroubleshootingProfile(
+        "graphics_plasma_problem",
+        "Graphics or KDE Plasma problem",
+        (
+            SourceBudget("display-state", 15.0),
+            SourceBudget("screen-sharing-state", 15.0),
+            SourceBudget("failed-services", 10.0),
+            SourceBudget("change-journal", 15.0, required=False),
+        ),
+        55.0,
+    ),
+    TroubleshootingProfile(
+        "post_change_regression",
+        "Problem after update or setting change",
+        (
+            SourceBudget("change-journal", 15.0),
+            SourceBudget("failed-services", 10.0),
+            SourceBudget("pending-reboot", 20.0),
+        ),
+        45.0,
+    ),
+)
+
 _ACTIVE_PROFILES = tuple(
     _ACTIVE_OVERRIDES.get(profile.id, profile) for profile in _PROFILES
-) + _HARDWARE_PROFILES
+) + _HARDWARE_PROFILES + _NEXUS_PROFILES
 _ACTIVE_PROFILE_BY_ID = {profile.id: profile for profile in _ACTIVE_PROFILES}
 _VERSIONED_PROFILE_BY_KEY = {
     **_LEGACY_PROFILES,

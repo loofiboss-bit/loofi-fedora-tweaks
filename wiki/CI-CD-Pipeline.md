@@ -1,4 +1,4 @@
-# CI/CD Automation Pipeline — v36.2.0 "Blueprint"
+# CI/CD Automation Pipeline — v37.1.0 "Nexus"
 
 The Loofi Fedora Tweaks repository uses GitHub Actions for continuous integration, security scanning, packaging validation, and automated release publication.
 

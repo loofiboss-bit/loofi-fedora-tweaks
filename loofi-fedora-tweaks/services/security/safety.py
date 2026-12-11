@@ -26,11 +26,12 @@ class SafetyManager:
         """
         import os
 
-        if os.path.exists("/var/run/dnf.pid"):
-            return True
+        for lock_path in ("/var/run/dnf.pid", "/var/lib/dnf/metadata_lock.pid", "/var/lib/dnf/lock"):
+            if os.path.exists(lock_path):
+                return True
         try:
             subprocess.check_call(
-                ["pgrep", "-f", "dnf|yum|rpm"],
+                ["pgrep", "-x", "dnf5|dnf|yum|rpm-ostree"],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 timeout=10,

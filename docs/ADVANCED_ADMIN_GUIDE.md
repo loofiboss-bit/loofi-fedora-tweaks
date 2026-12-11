@@ -1,6 +1,6 @@
 # Loofi Fedora Tweaks — Administration Guide
 
-> Current release: v36.2.0 "Blueprint" (Fedora 44 and Fedora 45); physical desktop and assistive-technology validation remains separately documented.
+> Current release: v37.1.0 "Nexus" (Fedora 44 and Fedora 45); physical desktop and assistive-technology validation remains separately documented.
 
 This guide is for Fedora administrators who need repeatable diagnostics and a
 clear boundary around system changes.

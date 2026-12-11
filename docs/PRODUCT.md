@@ -22,12 +22,17 @@ reviewing a step alone does not complete it. Profile results identify only the
 selected settings that independently succeeded. Backup acknowledgement is a
 separate user task and does not prove a working backup.
 
-The **v36.2.0 Blueprint** release (building on `v36.1.0 Blueprint`, `v35.0.0 Everyday`,
-and `v33.0.1 Concord`) makes **My Fedora configuration** a central workflow under
-Overview and connects it to Updates upgrade preparation alongside side-by-side
-diff previews, quick actions, and a collapsible Overview hardware monitor.
+The **v37.1.0 Nexus** release (building on `v36.2.0 Blueprint`, `v36.1.0 Blueprint`, `v35.0.0 Everyday`,
+and `v33.0.1 Concord`) promotes **Blueprint** (`My Fedora configuration`) to a first-class
+Everyday sidebar destination (7 primary items), introduces a unified Qt-free `SystemContextService`
+and local deterministic `InsightsEngine` for **Overview** and `--cli insights`, expands Blueprint
+to versioned local lineage, side-by-side diffs, external-change drift attribution, RPM-vs-Flatpak
+conflict detection, and opt-in `loofi.setup/v2`, upgrades Smart Troubleshooting with non-causal
+subsystem correlation and 1-click **System Check & Trends** routing, and ships compiled Swedish
+(`sv.qm`) localization alongside English.
+
 People can save named selections of installed RPM/Flatpak desktop
-apps and supported user settings, export or preview-import portable JSON,
+apps and supported user settings, export or preview-import portable JSON (`loofi.setup/v1` or opt-in `v2`),
 compare it with fresh local observations, and review remaining work through
 existing source, application and profile flows. Imports only add data to Loofi's
 private local library. The portable document contains no commands, credentials,
@@ -37,7 +42,7 @@ exact plan/run references separately from exported intent; after a restart,
 Loofi rechecks the computer and asks for a new review.
 
 KDE Plasma 6 on traditional **Fedora 44 and Fedora 45** with DNF5 is the primary
-target; GNOME, Fedora Atomic (`rpm-ostree`), and `bootc` retain their documented
+target (with Fedora 45 promoted as the default release policy target); GNOME, Fedora Atomic (`rpm-ostree`), and `bootc` retain their documented
 capability boundaries.
 
 ## Who it is for

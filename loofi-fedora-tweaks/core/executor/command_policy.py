@@ -2,10 +2,21 @@
 
 from __future__ import annotations
 
+import os
 import re
-from typing import FrozenSet, Sequence
+from typing import Dict, FrozenSet, Sequence
 
 from core.tweak_commands import tweak_command_class
+
+
+def c_locale_env(extra: Dict[str, str] | None = None) -> Dict[str, str]:
+    """Return an environment mapping with LC_ALL=C and LANG=C for deterministic CLI parsing."""
+    env = dict(os.environ)
+    env["LC_ALL"] = "C"
+    env["LANG"] = "C"
+    if extra:
+        env.update(extra)
+    return env
 
 
 class CommandValidationError(ValueError):

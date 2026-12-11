@@ -1,6 +1,6 @@
 # Installation-bound Flatpak updates
 
-Loofi Fedora Tweaks (`v36.2.0 "Blueprint"`, building on `v34.0.1 Accord` and
+Loofi Fedora Tweaks (`v37.1.0 "Nexus"`, building on `v36.2.0 Blueprint`, `v34.0.1 Accord` and
 `v35.0.0 Everyday`) connects installed applications, update review,
 independent verification, and optional runtime maintenance across user,
 default system, and named Flatpak installations.

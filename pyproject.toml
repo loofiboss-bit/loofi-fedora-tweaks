@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "loofi_fedora_tweaks"
-version = "36.2.0"
+version = "37.1.0"
 description = "A Fedora maintenance and desktop control center with GUI and CLI modes"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -81,7 +81,6 @@ omit = [
     "loofi-fedora-tweaks/cli/commands/plugin_commands.py",
     "loofi-fedora-tweaks/cli/commands/system_commands.py",
     "loofi-fedora-tweaks/core/workers/troubleshooting_worker.py",
-    "loofi-fedora-tweaks/core/export/support_bundle_v2.py",
     "loofi-fedora-tweaks/core/export/support_bundle_v13.py",
     "loofi-fedora-tweaks/services/desktop/tiling.py",
     "loofi-fedora-tweaks/ui/snapshot_tab.py",

@@ -62,9 +62,9 @@ class TestPlatformProfileImmutability:
         assert f44_traditional.is_preview_release is False
         assert f44_traditional.package_manager_name == "dnf5"
 
-        f45_preview = PlatformProfile(
+        f46_preview = PlatformProfile(
             os_id="fedora",
-            fedora_version=45,
+            fedora_version=46,
             variant_id="silverblue",
             variant_name="Fedora Silverblue",
             architecture="aarch64",
@@ -74,10 +74,10 @@ class TestPlatformProfileImmutability:
             is_atomic=True,
             reboot_pending=True,
         )
-        assert f45_preview.is_fedora is True
-        assert f45_preview.is_supported_release is False
-        assert f45_preview.is_preview_release is True
-        assert f45_preview.package_manager_name == "rpm-ostree"
+        assert f46_preview.is_fedora is True
+        assert f46_preview.is_supported_release is False
+        assert f46_preview.is_preview_release is True
+        assert f46_preview.package_manager_name == "rpm-ostree"
 
         bootc = PlatformProfile(
             os_id="fedora",

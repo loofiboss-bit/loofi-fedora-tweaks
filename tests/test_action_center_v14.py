@@ -28,6 +28,7 @@ from core.actions.contracts import ActionDefinition, ActionPlan, PLAN_TRANSITION
 from core.actions.catalog import SystemActionRuntime, validate_parameters
 from core.actions.center import ActionCenterService
 from core.executor.action_result import ActionResult
+from core.fedora_release_policy import FEDORA_RELEASE_POLICY
 
 
 class FakeRuntime:
@@ -196,8 +197,15 @@ class TestV14CatalogAndPlanning(OrchestratorFixture):
         self.assertEqual(plan.policy_decision.reason_code, "atomic_manual_only")
         self.assertEqual(plan.policy_decision.facts["supported_variants"], ["traditional"])
 
-    def test_fedora_45_host_is_read_only_even_with_default_target(self):
+    def test_fedora_45_host_is_supported_with_default_target(self):
         self.runtime.host_version = "45"
+
+        plan = self.orchestrator.plan("dnf-clean-all")
+
+        self.assertEqual(plan.state, "ready")
+
+    def test_fedora_46_host_is_read_only_even_with_default_target(self):
+        self.runtime.host_version = "46"
 
         plan = self.orchestrator.plan("dnf-clean-all")
 
@@ -221,8 +229,8 @@ class TestV14CatalogAndPlanning(OrchestratorFixture):
             timeout=10,
             action_id="action-center-preflight-package-lock",
         )
-    def test_fedora_45_action_target_is_read_only_preview(self):
-        plan = self.orchestrator.plan("dnf-clean-all", target="45-preview")
+    def test_preview_action_target_is_read_only_preview(self):
+        plan = self.orchestrator.plan("dnf-clean-all", target=FEDORA_RELEASE_POLICY.preview_target)
 
         self.assertEqual(plan.state, "blocked")
         self.assertEqual(plan.policy_decision.reason_code, "preview_target_read_only")

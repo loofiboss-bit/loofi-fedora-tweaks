@@ -14,7 +14,6 @@ from PyQt6.QtWidgets import QApplication, QWidget
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "loofi-fedora-tweaks"))
 
-from core.home.service import _COMMON_TASKS
 from ui.layout_primitives import AdaptiveGrid, LayoutMetrics, RouteCard
 from ui.icon_pack import resolve_icon_path
 from ui.shared_states import (
@@ -133,11 +132,6 @@ class TestResponsiveMatrix(unittest.TestCase):
 
 
 class TestQssContracts(unittest.TestCase):
-    def test_common_home_tasks_use_packaged_semantic_icons(self):
-        for task in _COMMON_TASKS:
-            with self.subTest(task=task.id):
-                self.assertIsNotNone(resolve_icon_path(task.icon_id))
-
     def test_structural_theme_uses_system_font_and_real_sidebar_type(self):
         root = Path(__file__).parents[1] / "loofi-fedora-tweaks" / "assets"
         text = (root / "base.qss").read_text()

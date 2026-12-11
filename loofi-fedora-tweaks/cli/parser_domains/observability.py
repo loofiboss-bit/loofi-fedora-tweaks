@@ -22,6 +22,28 @@ def _register_health_commands(subparsers: Subparsers) -> None:
         help="Readiness target profile",
     )
 
+    insights_parser = subparsers.add_parser(
+        "insights",
+        help="Show explainable local system insights derived from saved observations",
+    )
+    insights_parser.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="Output in JSON format")
+    insights_parser.add_argument(
+        "--category",
+        choices=[
+            "reboot_verification",
+            "failed_operation",
+            "maintenance",
+            "health_trend",
+            "storage",
+            "config_drift",
+            "updates_repos",
+            "platform_hardware",
+            "workflow",
+        ],
+        default=None,
+        help="Filter insights to one category",
+    )
+
 
 def _register_activity_command(subparsers: Subparsers) -> None:
     """Register Trusted Change Journal inspection and recovery planning."""

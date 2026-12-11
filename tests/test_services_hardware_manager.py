@@ -75,10 +75,11 @@ class TestCpuGovernors(unittest.TestCase):
 class TestGpuControls(unittest.TestCase):
     """GPU detection and control tests."""
 
-    @patch('services.hardware.hardware.glob.glob', return_value=['/sys/class/drm/card1/device/vendor_intel'])
+    @patch('builtins.open', new_callable=mock_open, read_data='0x8086\n')
+    @patch('services.hardware.hardware.glob.glob', return_value=['/sys/class/drm/card1/device/vendor'])
     @patch('services.hardware.hardware.cached_which', return_value='/usr/bin/nvidia-smi')
     @patch('services.hardware.hardware.os.path.exists', return_value=False)
-    def test_is_hybrid_gpu_true_with_intel(self, _mock_exists, _mock_which, _mock_glob):
+    def test_is_hybrid_gpu_true_with_intel(self, _mock_exists, _mock_which, _mock_glob, _mock_open):
         self.assertTrue(HardwareManager.is_hybrid_gpu())
 
     @patch('services.hardware.hardware.glob.glob', return_value=[])

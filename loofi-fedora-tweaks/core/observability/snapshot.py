@@ -35,6 +35,8 @@ class HealthSnapshot:
     problem_fingerprints: list[ProblemFingerprint] = field(default_factory=list)
     collection_errors: list[str] = field(default_factory=list)
     schema_version: int = SNAPSHOT_SCHEMA_VERSION
+    producer: str = "daily_maintenance"
+    snapshot_status: str = "complete"
 
     @classmethod
     def from_daily_maintenance(
@@ -51,6 +53,12 @@ class HealthSnapshot:
         fingerprints = fingerprints_from_cards(cards)
         failed = [item for item in fingerprints if item.kind == "failed-service"]
         journal = [item for item in fingerprints if item.kind == "journal-warning"]
+        if not cards:
+            status = "failed"
+        elif any(card.state in {"error", "partial"} or bool(card.error_reason_code) for card in cards):
+            status = "partial"
+        else:
+            status = "complete"
         return cls(
             timestamp=timestamp or report.generated_at or time.time(),
             app_version=__version__,
@@ -70,6 +78,8 @@ class HealthSnapshot:
             rollback_snapshot_availability=_card_summary(card_map.get("rollback")),
             problem_fingerprints=fingerprints,
             collection_errors=[],
+            producer="daily_maintenance",
+            snapshot_status=status,
         )
 
     @classmethod
@@ -92,6 +102,13 @@ class HealthSnapshot:
             "recommended_action": "",
             "system_check": payload,
         }
+        raw_state = str(getattr(result, "state", "") or "").lower()
+        status_map = {
+            "completed": "complete",
+            "partial": "partial",
+            "failed": "failed",
+            "cancelled": "failed",
+        }
         return cls(
             timestamp=result.completed_at,
             app_version=__version__,
@@ -109,6 +126,8 @@ class HealthSnapshot:
                 f"{item.source_id}: {item.reason_code}"
                 for item in result.source_errors
             ],
+            producer="system_check",
+            snapshot_status=status_map.get(raw_state, "unknown"),
         )
 
     @classmethod
@@ -136,22 +155,34 @@ class HealthSnapshot:
             action_items = []
             errors.append(str(exc))
         snapshot = cls.from_daily_maintenance(report, action_center_items=action_items, fedora_target=fedora_target)
+        status = snapshot.snapshot_status
+        if errors:
+            status = "failed" if not report.cards else "partial"
         return cls(
             **{
                 **snapshot.__dict__,
                 "collection_errors": [str(item) for item in errors],
+                "snapshot_status": status,
             }
         )
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "HealthSnapshot":
+        daily = dict(data.get("daily_maintenance", {}) if isinstance(data.get("daily_maintenance", {}), dict) else {})
+        errors = [str(item) for item in data.get("collection_errors", []) if item]
+        producer = str(data.get("producer", "") or "")
+        if not producer:
+            producer = "system_check" if isinstance(daily.get("system_check"), dict) else "daily_maintenance"
+        snapshot_status = str(data.get("snapshot_status", "") or "")
+        if not snapshot_status:
+            snapshot_status = _infer_snapshot_status(daily, errors, producer)
         return cls(
             timestamp=float(data.get("timestamp", 0.0)),
             app_version=str(data.get("app_version", "")),
             app_codename=str(data.get("app_codename", "")),
             fedora_target=str(data.get("fedora_target", FEDORA_RELEASE_POLICY.stable_target)),
             atomic=bool(data.get("atomic", False)),
-            daily_maintenance=dict(data.get("daily_maintenance", {}) if isinstance(data.get("daily_maintenance", {}), dict) else {}),
+            daily_maintenance=daily,
             action_center_summary=dict(data.get("action_center_summary", {}) if isinstance(data.get("action_center_summary", {}), dict) else {}),
             failed_service_fingerprints=_fingerprints(data.get("failed_service_fingerprints", [])),
             journal_warning_fingerprints=_fingerprints(data.get("journal_warning_fingerprints", [])),
@@ -163,13 +194,17 @@ class HealthSnapshot:
                 data.get("rollback_snapshot_availability", {}) if isinstance(data.get("rollback_snapshot_availability", {}), dict) else {}
             ),
             problem_fingerprints=_fingerprints(data.get("problem_fingerprints", [])),
-            collection_errors=[str(item) for item in data.get("collection_errors", []) if item],
+            collection_errors=errors,
             schema_version=int(data.get("schema_version", SNAPSHOT_SCHEMA_VERSION)),
+            producer=producer,
+            snapshot_status=snapshot_status,
         )
 
     def to_dict(self, *, privacy_safe: bool = True) -> dict[str, Any]:
         payload = {
             "schema_version": self.schema_version,
+            "producer": self.producer,
+            "snapshot_status": self.snapshot_status,
             "timestamp": self.timestamp,
             "app_version": self.app_version,
             "app_codename": self.app_codename,
@@ -213,6 +248,19 @@ def _count_by(items: Iterable[Any], attr: str) -> dict[str, int]:
         if value:
             counts[value] = counts.get(value, 0) + 1
     return counts
+
+
+def _infer_snapshot_status(daily: dict[str, Any], errors: list[str], producer: str) -> str:
+    if producer == "system_check":
+        sc = daily.get("system_check")
+        state = str(sc.get("state", "") if isinstance(sc, dict) else "").lower()
+        return {"completed": "complete", "partial": "partial", "failed": "failed", "cancelled": "failed"}.get(state, "unknown")
+    cards = daily.get("cards")
+    if not isinstance(cards, list) or not cards:
+        return "failed" if errors else "unknown"
+    if errors or any(isinstance(c, dict) and (c.get("state") in {"error", "partial"} or c.get("error_reason_code")) for c in cards):
+        return "partial"
+    return "complete"
 
 
 def _fingerprints(value: Any) -> list[ProblemFingerprint]:

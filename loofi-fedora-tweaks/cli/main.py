@@ -445,6 +445,7 @@ def _command_handlers() -> dict[str, typing.Callable[[Any], Any]]:
     return {
         "info": cmd_info,
         "check": cmd_check,
+        "insights": cmd_insights,
         "updates": cmd_updates,
         "troubleshoot": cmd_troubleshoot,
         "changes": cmd_changes,
@@ -456,6 +457,18 @@ def _command_handlers() -> dict[str, typing.Callable[[Any], Any]]:
         "guides": cmd_guides,
         "setup": cmd_setup,
     }
+
+
+def cmd_insights(args: Any) -> int:
+    """Show explainable local insights from saved system observations."""
+    from cli.commands.insights_commands import handle_insights
+
+    return handle_insights(
+        args,
+        json_output=_json_output,
+        output_json=_output_json,
+        print_fn=_print,
+    )
 
 
 def cmd_guides(args: Any) -> int:

@@ -16,6 +16,7 @@ class TestV27CliParser:
     EXPECTED_COMMANDS = {
         "info",
         "check",
+        "insights",
         "updates",
         "troubleshoot",
         "changes",

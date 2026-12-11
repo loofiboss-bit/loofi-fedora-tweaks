@@ -60,6 +60,21 @@ SUDO_STRING_ALLOWLIST = {
     "loofi-fedora-tweaks/core/plugins/sandbox.py",
 }
 
+# Frozen legacy allowlist for direct subprocess(["pkexec", ...]) outside core/executor/.
+# New privileged host mutations must go through ActionCenterOrchestrator / CommandFacade.
+LEGACY_DIRECT_PKEXEC_ALLOWLIST = {
+    "loofi-fedora-tweaks/services/hardware/battery.py",
+    "loofi-fedora-tweaks/services/hardware/hardware.py",
+    "loofi-fedora-tweaks/services/network/ports.py",
+    "loofi-fedora-tweaks/services/security/safety.py",
+    "loofi-fedora-tweaks/services/security/usbguard.py",
+    "loofi-fedora-tweaks/services/security/secureboot.py",
+    "loofi-fedora-tweaks/services/system/processes.py",
+    "loofi-fedora-tweaks/services/system/services.py",
+    "loofi-fedora-tweaks/utils/focus_mode.py",
+    "loofi-fedora-tweaks/utils/storage.py",
+}
+
 
 @dataclass(frozen=True)
 class Violation:
@@ -151,6 +166,20 @@ class _Analyzer(ast.NodeVisitor):
                     )
                 )
 
+            if (
+                _contains_literal_pkexec_cmd(node)
+                and not self.rel_path.startswith("loofi-fedora-tweaks/core/executor/")
+                and self.rel_path not in LEGACY_DIRECT_PKEXEC_ALLOWLIST
+            ):
+                self.violations.append(
+                    Violation(
+                        rule="direct-pkexec",
+                        path=self.rel_path,
+                        line=node.lineno,
+                        message="direct pkexec subprocess outside Action Center / core/executor",
+                    )
+                )
+
         if _is_command_worker_call(node) and _command_worker_uses_literal_dnf(node):
             self.violations.append(
                 Violation(
@@ -224,6 +253,21 @@ def _contains_literal_dnf_cmd(node: ast.Call) -> bool:
         if first.elts and _is_literal_dnf(first.elts[0]):
             return True
 
+    return False
+
+
+def _is_literal_pkexec(value: ast.AST) -> bool:
+    return isinstance(value, ast.Constant) and value.value == "pkexec"
+
+
+def _contains_literal_pkexec_cmd(node: ast.Call) -> bool:
+    if not node.args:
+        return False
+    first = node.args[0]
+    if _is_literal_pkexec(first):
+        return True
+    if isinstance(first, (ast.List, ast.Tuple)) and first.elts and _is_literal_pkexec(first.elts[0]):
+        return True
     return False
 
 

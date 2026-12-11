@@ -205,6 +205,25 @@ class SettingsTab(QWidget, PluginInterface):
         layout.addWidget(self._setting_rows["follow_system_theme"])
         self._sync_theme_dependency()
 
+        from utils.i18n import I18nManager
+
+        self.language_combo = QComboBox()
+        self.language_combo.setObjectName("settingsLanguageCombo")
+        self.language_combo.setAccessibleName(self.tr("Application language"))
+        self.language_combo.addItem(self.tr("English"), "en")
+        self.language_combo.addItem(self.tr("Svenska (Swedish)"), "sv")
+        self.language_combo.addItem(self.tr("System default"), "system")
+        pref_locale = I18nManager.get_preferred_locale()
+        lang_idx = self.language_combo.findData(pref_locale)
+        self.language_combo.setCurrentIndex(lang_idx if lang_idx >= 0 else 0)
+        self.language_combo.currentIndexChanged.connect(self._on_language_changed)
+        self._setting_rows["locale"] = SettingRow(
+            self.tr("Language"),
+            self.tr("Choose English, Swedish, or system language. Reopen Loofi to apply all translated labels."),
+            self.language_combo,
+        )
+        layout.addWidget(self._setting_rows["locale"])
+
         reset_appearance_btn = SecondaryButton(self.tr("Reset Appearance"))
         reset_appearance_btn.setAccessibleName(self.tr("Reset Appearance"))
         reset_appearance_btn.setToolTip(self.tr("Reset theme settings to defaults"))
@@ -569,6 +588,16 @@ class SettingsTab(QWidget, PluginInterface):
             "The Fedora Maintenance Core is built in. Optional desktop tools are opened through the native desktop settings when available."
         )
         label.setText(text)
+
+    def _on_language_changed(self, index: int) -> None:
+        from PyQt6.QtWidgets import QApplication
+        from utils.i18n import I18nManager
+
+        code = str(self.language_combo.itemData(index) or "en")
+        I18nManager.save_preferred_locale(code)
+        app = QApplication.instance()
+        if app is not None:
+            I18nManager.set_locale(app, code)
 
     def _on_theme_changed(self, theme_name: str):
         if not self._save_setting("theme", theme_name):

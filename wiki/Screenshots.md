@@ -3,7 +3,7 @@
 Repository-owned screenshots captured during earlier qualification using deterministic offscreen example data. These
 captures show the actual PyQt interface; they do not qualify a physical KDE or
 GNOME session or assistive technology. These illustrative captures come from
-earlier UI baselines and do not constitute full `v36.2.0` physical desktop
+earlier UI baselines and do not constitute full `v37.1.0` physical desktop
 qualification; see the release publication report for current evidence limits.
 
 Regenerate with `scripts/capture_control_center_screenshots.py`.

@@ -11,6 +11,7 @@ from cli.parser import build_parser
 EXPECTED_TOP_LEVEL_COMMANDS = (
     "info",
     "check",
+    "insights",
     "updates",
     "troubleshoot",
     "changes",
@@ -22,7 +23,7 @@ EXPECTED_TOP_LEVEL_COMMANDS = (
     "guides",
     "setup",
 )
-EXPECTED_PARSER_SNAPSHOT_SHA256 = "33366d387a733f5eb3c734e61a7bbd75f2b67011cf09b5aabee123ef3722ab15"
+EXPECTED_PARSER_SNAPSHOT_SHA256 = "b14c7af4ca3cfb1b47114045c0a9050453b8eb23427ecd93145ab9e20f9732bc"
 
 
 def _normalize(value):
@@ -92,7 +93,7 @@ class TestCliParserContract(unittest.TestCase):
 
         self.assertEqual(
             (changes.changes_action, changes.target, changes.release_target, changes.param, changes.yes),
-            ("apply", "install-application", "44", ["package-id=org.example.App"], True),
+            ("apply", "install-application", "45", ["package-id=org.example.App"], True),
         )
         self.assertEqual((troubleshoot.troubleshoot_action, troubleshoot.session_id, troubleshoot.followup_id), ("compare", "before", "after"))
 

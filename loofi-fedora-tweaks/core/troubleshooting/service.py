@@ -547,12 +547,28 @@ class DefaultEvidenceCollector(TroubleshootingDeviceEvidenceMixin):
         from utils.boot_analyzer import BootAnalyzer
 
         stats = BootAnalyzer.get_boot_stats()
-        total = float(getattr(stats, "total_time", 0.0) or 0.0)
-        facts = {
+        raw_total = getattr(stats, "total_time", None)
+        if raw_total is None:
+            return adapt_structured_source(
+                profile_id=session.profile_id,
+                variant=session.variant,
+                source_id="boot-analysis",
+                state="unavailable",
+                started_at=started_at,
+                completed_at=self.clock(),
+                reason_code="boot-analysis-unavailable",
+                message="Boot timing statistics are unavailable from systemd-analyze.",
+            )
+        total = float(raw_total)
+        blame = BootAnalyzer.get_blame_data(limit=5)
+        slow_units = [f"{item.service} ({item.time_seconds:.1f}s)" for item in blame if getattr(item, "is_slow", False)]
+        facts: dict[str, Any] = {
             "total_seconds": total,
             "kernel_seconds": float(getattr(stats, "kernel_time", 0.0) or 0.0),
             "userspace_seconds": float(getattr(stats, "userspace_time", 0.0) or 0.0),
+            "slow_units": slow_units,
         }
+        top_hint = f" Slowest units: {', '.join(slow_units[:3])}." if slow_units else ""
         findings = (
             self._finding(
                 session,
@@ -561,9 +577,9 @@ class DefaultEvidenceCollector(TroubleshootingDeviceEvidenceMixin):
                 category="boot",
                 severity="attention",
                 title="Boot time needs review",
-                summary="The bounded boot analysis exceeded the review threshold.",
+                summary=f"The bounded boot analysis recorded {total:.1f}s.{top_hint}",
                 evidence=facts,
-                resources=("systemd-boot",),
+                resources=("systemd-boot", "subsystem:boot"),
                 next_step=NextStep.navigation(
                     "diagnostics:watchtower",
                     reason_code="review-boot-analysis",

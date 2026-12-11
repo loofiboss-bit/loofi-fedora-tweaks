@@ -1,4 +1,4 @@
-# Frequently Asked Questions (FAQ) — v36.2.0 "Blueprint"
+# Frequently Asked Questions (FAQ) — v37.1.0 "Nexus"
 
 ---
 

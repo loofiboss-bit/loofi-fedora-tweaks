@@ -1,4 +1,4 @@
-# Contributing Guide — v36.2.0 "Blueprint"
+# Contributing Guide — v37.1.0 "Nexus"
 
 Thank you for contributing to Loofi Fedora Tweaks! This project prioritizes stability, verifiable operations, and defensive security.
 

@@ -7,8 +7,11 @@ import json
 import os
 import shutil
 import subprocess
+import time
 from functools import lru_cache
 from typing import TYPE_CHECKING, cast
+
+from core.executor.command_policy import c_locale_env
 
 from utils.log import get_logger
 
@@ -34,16 +37,46 @@ def cached_which(tool: str) -> str | None:
 class SystemManager:
     """Manages system detection and provides system-level information."""
 
-    # Cache the result to avoid repeated filesystem checks
+    # Cache the result to avoid repeated filesystem and rpm-ostree checks
     _is_atomic_cached: bool | None = None
     _pending_reboot_cached: bool | None = None
+    _platform_profile_cached: "PlatformProfile | None" = None
+    _platform_profile_cached_at: float = 0.0
+    _PROFILE_TTL_SECONDS: float = 30.0
 
     @classmethod
-    def get_platform_profile(cls) -> "PlatformProfile":
-        """Return the immutable PlatformProfile for the host system."""
+    def invalidate_platform_cache(cls) -> None:
+        """Invalidate cached PlatformProfile, atomic flag, and pending reboot state."""
+        cls._platform_profile_cached = None
+        cls._platform_profile_cached_at = 0.0
+        cls._is_atomic_cached = None
+        cls._pending_reboot_cached = None
+
+    @classmethod
+    def reset_cache(cls) -> None:
+        """Reset all cached host observations (used after mutations and in tests)."""
+        cls.invalidate_platform_cache()
+        cached_which.cache_clear()
+
+    @classmethod
+    def get_platform_profile(cls, *, force_refresh: bool = False) -> "PlatformProfile":
+        """Return the immutable PlatformProfile for the host system (TTL-cached)."""
+        now = time.monotonic()
+        if (
+            not force_refresh
+            and cls._platform_profile_cached is not None
+            and (now - cls._platform_profile_cached_at) < cls._PROFILE_TTL_SECONDS
+        ):
+            return cls._platform_profile_cached
+
         from core.platform.profile import detect_platform_profile
 
-        return detect_platform_profile(reboot_pending_checker=cls._check_reboot_pending)
+        profile = detect_platform_profile(reboot_pending_checker=cls._check_reboot_pending)
+        cls._platform_profile_cached = profile
+        cls._platform_profile_cached_at = now
+        cls._is_atomic_cached = bool(profile.is_atomic)
+        cls._pending_reboot_cached = profile.reboot_pending
+        return profile
 
     @classmethod
     def _check_reboot_pending(cls) -> bool | None:
@@ -73,6 +106,7 @@ class SystemManager:
                 text=True,
                 check=False,
                 timeout=15,
+                env=c_locale_env(),
             )
         except (subprocess.TimeoutExpired, subprocess.SubprocessError, OSError) as exc:
             logger.debug("Failed to check pending deployment: %s", exc)
@@ -202,6 +236,7 @@ class SystemManager:
                 text=True,
                 check=False,
                 timeout=15,
+                env=c_locale_env(),
             )
             if result.returncode == 0:
                 import json
