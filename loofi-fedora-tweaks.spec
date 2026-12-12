@@ -1,6 +1,6 @@
 Name:           loofi-fedora-tweaks
 Epoch:          1
-Version:        37.1.0
+Version:        37.1.1
 Release:        1%{?dist}
 Summary:        Fedora apps, desktop tweaks, health, and updates utility
 
@@ -116,6 +116,9 @@ appstream-util validate-relax --nonet %{name}.metainfo.xml
 %{_mandir}/man1/%{name}.1*
 
 %changelog
+* Sat Dec 12 2026 Loofi <loofi@example.com> - 37.1.1-1
+- Nexus 37.1.1: patch release fixing COPR publishing (copr-cli build option order); first Nexus build delivered through COPR. No application changes.
+
 * Fri Dec 11 2026 Loofi <loofi@example.com> - 37.1.0-1
 - Nexus 37.1.0: Fedora 45 default release policy, unified SystemContextService and deterministic InsightsEngine, Blueprint 2.0 configuration intelligence, Plasma 6 / Fedora 45 platform fixes, Smart Troubleshooting subsystem correlation, Blueprint sidebar promotion, and Swedish (sv.qm) localization foundation.
 

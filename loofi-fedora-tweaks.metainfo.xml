@@ -42,6 +42,11 @@
   </provides>
 
   <releases>
+    <release version="37.1.1" date="2026-12-12" type="stable">
+      <description>
+        <p>Nexus 37.1.1: patch release fixing COPR publishing (copr-cli build option order) so the Nexus build is delivered through COPR for Fedora 44 and 45; no application changes.</p>
+      </description>
+    </release>
     <release version="37.1.0" date="2026-12-11" type="stable">
       <description>
         <p>Nexus 37.1.0: Fedora 45 stable target promotion, unified read-only SystemContext and explainable local System Insights, Blueprint 2.0 (lineage, side-by-side diff, reference drift, external-change attribution, conflict detection, selective restore), Smart Troubleshooting with subsystem ChangeJournal correlation, KDE Plasma 6 fixes, performance &amp; security hardening, and Swedish (sv) localization for Everyday workflows.</p>
