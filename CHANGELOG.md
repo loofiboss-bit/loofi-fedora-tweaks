@@ -1,5 +1,10 @@
 # Changelog
 
+## [37.1.1] - 2026-12-12 - "Nexus"
+
+- **COPR Publishing Fix:** Correct the `copr-cli` build option order in the release workflows so the COPR submit step succeeds; 37.1.0 was published on GitHub but its COPR build submission failed, so 37.1.1 is the first Nexus build delivered through COPR (`fedora-44-x86_64` and `fedora-45-x86_64`). No application changes.
+- **CI Maintenance:** Bump `actions/checkout` from 6.1.0 to 7.0.1 (Dependabot #94).
+
 ## [37.1.0] - 2026-12-11 - "Nexus"
 
 - **Foundation, Reliability & Fedora 45 Promotion:** Promote `FedoraReleasePolicy.fedora45_qualified()` as runtime default (`44` and `45` supported, `46-preview` advisory); expand COPR CI workflows to build both `fedora-44-x86_64` and `fedora-45-x86_64`; fix `MaintenanceTrendAnalyzer` and `SystemCheckPresentationService` so incomplete, failed, unsupported, or cross-producer (`SystemCheck`) snapshots never falsely resolve prior issues; introduce the unified Qt-free read-only `core/context/` layer; retire dead runtime stacks (`core/home/*`, v4 Atlas `HealthRegistry`/`TaskManager`/`UpgradeAssistant`/`AtlasTaskWizard`, `HealthScoreManager`/`HealthDetailManager`, `SmartLogViewer`, `UtilityLandingPage`, `TuneWorkflowPage`, `SupportBundleWizard`). Preserve historical pre-Epoch-1 `v37.0.0`–`v50.0.0` tags untouched.
