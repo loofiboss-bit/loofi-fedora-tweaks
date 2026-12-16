@@ -36,7 +36,11 @@ def test_prepare_real_guest_reboot_checkpoint(loofi_app) -> None:
     control.click()
     wait_for_setting_feedback("Show full path in location bar", "Off" if before else "On", session_activation=True)
     assert dolphin_full_path_enabled() != before
-    CHECKPOINT.write_text(json.dumps({"boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+    from core.tasks.profile_progress import ProfileProgressStore
+
+    pending, = ProfileProgressStore().pending()
+    CHECKPOINT.write_text(json.dumps({"profile_id": pending.id,
+                                      "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
                                       "dolphin_before": before, "guides": progress}))
     CHECKPOINT.chmod(0o600)
 
@@ -90,3 +94,12 @@ def test_signed_offline_update_was_verified_after_real_reboot() -> None:
     after = [item for item in evidence["after_packages"] if item.startswith("loofi-e2e-offline-update|")]
     assert before == ["loofi-e2e-offline-update|1.0-1|noarch"]
     assert after == ["loofi-e2e-offline-update|2.0-1|noarch"]
+
+
+@pytest.mark.skipif(os.environ.get("LOOFI_E2E_PHASE") != "after-reboot", reason="requires actual host-orchestrated guest reboot")
+def test_interrupted_profile_requires_new_approval_after_guest_reboot(loofi_app) -> None:
+    from profile_checkpoint import review_interrupted_profile
+
+    checkpoint = json.loads(CHECKPOINT.read_text())
+    assert Path("/proc/sys/kernel/random/boot_id").read_text().strip() != checkpoint["boot_id"]
+    review_interrupted_profile(checkpoint["profile_id"], approve=True)

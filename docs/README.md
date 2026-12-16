@@ -12,6 +12,8 @@ and is not.
 - [Verified operations](VERIFIED_MAINTENANCE.md) — how changes are authorized, verified, and recovered
 - [State integrity](STATE_INTEGRITY.md) — durable state, migrations, and privacy
 - [Flatpak updates](FLATPAK_UPDATES.md) — installation-bound candidate review, verification, and maintenance
+- [v38.1.0 Nexus release notes](releases/RELEASE-NOTES-v38.1.0.md) — Smart Start, reviewed plans, Blueprint, maintenance and Fedora 45 VM results
+- [v37.1.1 Nexus patch notes](releases/RELEASE-NOTES-v37.1.1.md) — COPR publishing correction
 - [v37.1.0 Nexus release notes](releases/RELEASE-NOTES-v37.1.0.md) — Fedora 45 default release policy, local System Insights, Blueprint 2.0, Plasma 6 / Smart Troubleshooting upgrades, and Swedish (`sv`) localization
 - [v37.1.0 publication evidence](reports/V37.1.0_RELEASE_PUBLICATION.md) — verified commit `fbd5f49`, tag `v37.1.0`, GitHub Release assets, Wiki sync, and COPR build `11476727`
 - [v36.2.0 Blueprint release notes](releases/RELEASE-NOTES-v36.2.0.md) — published Fedora 44/45 & KDE Plasma 6 enhancements, UX, and architectural consolidation

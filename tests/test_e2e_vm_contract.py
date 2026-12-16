@@ -51,6 +51,21 @@ def test_serial_console_uses_stable_locale_without_password_in_environment() -> 
     assert "private-password" not in str(popen.call_args)
 
 
+def test_serial_console_reaps_stuck_client_during_reboot() -> None:
+    from e2e.console import execute
+
+    process = Mock()
+    process.poll.return_value = None
+    process.wait.side_effect = [subprocess.TimeoutExpired("virsh", 5), 0]
+    with patch("e2e.console.subprocess.Popen", return_value=process), patch(
+        "e2e.console.time.monotonic", side_effect=[0, 0, 10]
+    ):
+        with pytest.raises(RuntimeError, match="Timed out"):
+            execute(LIBVIRT_URI, VM_NAME, "guest", "fixture", ["true"], 5)
+    process.kill.assert_called_once_with()
+    assert process.wait.call_count == 2
+
+
 def test_serial_console_refreshes_a_lost_initial_newline() -> None:
     from e2e.console import execute
 
@@ -324,6 +339,20 @@ def test_rpm_builder_uses_a_unique_temp_root_and_reports_exact_rpm() -> None:
     assert "mktemp -d" in text
     assert "RPM_PATH=$RPM_PATH" in text
     assert "rm -rf /tmp/loofi-fedora-tweaks-build" not in text
+
+
+def test_guest_confirms_only_the_offline_activation_child(tmp_path: Path) -> None:
+    from e2e.guest import runner
+
+    with patch.object(runner, "WORK", tmp_path), patch("sys.argv", ["runner.py", "--activate-offline"]), patch.object(
+        Path, "is_file", return_value=True
+    ), patch.object(Path, "read_text", return_value="loofi-fedora-tweaks-e2e"), patch.object(
+        runner.subprocess, "run", return_value=Mock(stdout="kvm")
+    ), patch.object(runner.subprocess, "Popen") as launch:
+        assert runner.main() == 0
+    assert launch.call_args.args[0] == ["/usr/bin/python3", str(tmp_path / "e2e/tests/offline_update_fixture.py"), "activate"]
+    assert launch.call_args.kwargs["stdin"] == subprocess.PIPE
+    launch.return_value.stdin.write.assert_called_once_with(b"y\n")
 
 
 def test_guest_installs_local_rpm_without_refreshing_fedora_repositories() -> None:

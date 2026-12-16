@@ -1,6 +1,6 @@
 # State Integrity and Recovery
 
-Loofi Fedora Tweaks v37.1.0 "Nexus" retains application-owned state under the
+The Loofi Fedora Tweaks v38.1.0 "Nexus" candidate retains application-owned state under the
 user's standard XDG config, data, cache, and runtime directories. Physical desktop validation remains separately documented. State is separate from the Fedora deployment
 and is preserved when the RPM is removed.
 
@@ -53,6 +53,25 @@ restart-required runs remain inspectable and require explicit follow-up.
 If recovery is unavailable, the plan says so before authorization. Loofi never
 creates an automatic rollback, restarts the host, retries a failed operation,
 or resumes an interrupted run.
+
+## Unfinished personal settings
+
+The private `profile_progress.json` file in the application data directory
+uses `loofi.profile-progress` version 1. It holds up to 30 unfinished plans
+within 256 KiB. Each record contains a local ID, name, desktop, selected
+setting IDs and targets, step states and any action run IDs. It stores no
+commands or approvals. Portable profiles do not include these records.
+
+Loofi writes the selection before execution and checkpoints each step.
+A step marked as running at the time of a crash has an unknown outcome.
+A fresh review reads the setting again. A matching value alone cannot
+establish who changed it. Earlier completed rows stay out of the selection
+even if their Activity records have expired.
+
+An unreadable, oversized or unsupported file prevents a new tracked change.
+Loofi leaves the file untouched. Inspect Activity before deciding how to
+recover. **Forget plan…** removes the selected plan from the active list
+without undoing changes or deleting their Activity records.
 
 ## Archives and privacy
 

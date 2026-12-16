@@ -93,7 +93,7 @@ class RpmSessionTests(unittest.TestCase):
         session = RpmSession(writable=True)
         session.resolve("install", ("fixture",), "", False)
         self.assertEqual(native.events, ["lock", "load"])
-        native.base.lock_system_repo.assert_called_once_with("write", "nonblocking")
+        native.base.lock_system_repo.assert_called_once_with()
         for option, value in (("plugins", False), ("cacheonly", "all"), ("clean_requirements_on_remove", False),
                               ("install_weak_deps", False), ("allow_downgrade", False), ("assumeno", True),
                               ("pkg_gpgcheck", True), ("localpkg_gpgcheck", True), ("skip_if_unavailable", False)):

@@ -1,5 +1,18 @@
 # Roadmap
 
+## v38.1.0 Nexus
+
+The [release notes](docs/releases/RELEASE-NOTES-v38.1.0.md) track release requirements.
+The candidate RPM passed the required Fedora 45 KDE Wayland reboot checks on 2026-12-16.
+
+1. **Architecture, stability and baseline measurements** — share local observations between Overview and the CLI, preserve missing evidence and measure startup and navigation against a named revision.
+2. **Action plans and smart resume** — save selected personal settings before execution, verify each result and request new approval after interruption.
+3. **Shared interface and Smart Start** — offer supported goals, a common settings review and optional technical explanations.
+4. **Blueprint Intelligence** — compare the active reference, distinguish application scopes and review changed settings selectively.
+5. **Smart Maintenance** — route observations to the relevant update, installation, trend or Activity record and keep uncertain results visible.
+6. **Performance, accessibility and languages** — isolate reference inspection from live measurement refreshes, keep disclosure state and check keyboard interaction and translated labels.
+7. **Regression testing, Fedora 45 VM and release evidence** — require guest tests on the candidate RPM before and after a real reboot, including interrupted profile review and offline update readback.
+
 ## v37.1.0 Nexus — published
 
 Published on 2026-12-11 from `master` commit `fbd5f49` (tag `v37.1.0`, [GitHub Release](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v37.1.0), [COPR build 11476727](https://copr.fedorainfracloud.org/coprs/loofitheboss/loofi-fedora-tweaks/build/11476727/)) for **`fedora-44-x86_64`** and **`fedora-45-x86_64`**. See [v37.1.0 release notes](docs/releases/RELEASE-NOTES-v37.1.0.md) and [publication evidence](docs/reports/V37.1.0_RELEASE_PUBLICATION.md).
@@ -13,7 +26,7 @@ Published on 2026-12-11 from `master` commit `fbd5f49` (tag `v37.1.0`, [GitHub R
 5. **Smart Troubleshooting & Fedora 45 / Plasma 6 Platform Updates:** Updated KWin scripting to Plasma 6 APIs, added `plasma-login-manager` and Fedora 45 DNF5 repo path support, fixed `kscreen-doctor --json`, hybrid GPU sysfs detection, NVMe/Btrfs probes, and added subsystem-matched non-causal correlation alongside `graphics_plasma_problem` and `post_change_regression` troubleshooting profiles.
 6. **Unified Everyday UI/UX & Localization Foundation:** Promoted **Blueprint** to a primary Everyday sidebar destination (7 items), upgraded `Overview` with explainable insight rows, added 1-click **System Check & Trends** navigation from `Health`, unlocked `I18nManager` + `QTranslator` in `Settings`, and shipped compiled Swedish (`sv.qm`) translations alongside the English source catalog.
 
-### Post-v37.1.0 Focus
+### Historical post-v37.1.0 focus
 
 - **Optional live Fedora 45 VM matrix:** Execute `python3 -m e2e.vm test-full --fedora-release 45 --reboot-check` on a host meeting memory/disk requirements to add end-to-end guest artifacts alongside host/CI verification.
 - **Native physical desktop / AT-SPI validation:** Verify live KDE Plasma 6 Wayland, GNOME Wayland, and Orca screen-reader sessions on Fedora 45 hardware.

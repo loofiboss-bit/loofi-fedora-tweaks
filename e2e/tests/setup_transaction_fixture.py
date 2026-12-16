@@ -205,10 +205,15 @@ def publish_repository(repo: Path, repos: Path, installroot: Path, keyring: Path
 
 def build_codec_repository() -> tuple[Path, Path, str]:
     from services.software.setup_sources import CODEC_PACKAGES
-    installroot, repo, repos, keyring = (ROOT / name for name in ('installroot', 'repo', 'repos', 'gnupg'))
+    # Keep the native RPM database outside the confined guest-agent transfer tree.
+    installroot = Path('/var/lib/loofi-e2e-rpmroot')
+    repo, repos, keyring = (ROOT / name for name in ('repo', 'repos', 'gnupg'))
     for path in (installroot, repo, repos, keyring):
         path.mkdir(mode=0o700)
-    command(['rpm', '--root', str(installroot), '--initdb'])
+    try:
+        command(['rpm', '--root', str(installroot), '--initdb'])
+    except subprocess.CalledProcessError as exc:
+        raise RuntimeError(f"RPM fixture initialization failed: {exc.stderr}") from exc
     command(['gpg', '--homedir', str(keyring), '--batch', '--pinentry-mode', 'loopback', '--passphrase', '',
              '--quick-generate-key', 'Loofi codec fixture <codec@example.invalid>', 'rsa2048', 'sign', '0'])
     keys = command(['gpg', '--homedir', str(keyring), '--with-colons', '--list-secret-keys'])

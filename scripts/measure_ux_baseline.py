@@ -314,6 +314,7 @@ def _measure_gui(rows: int, samples: int, _settings, _host_commands, _host_proce
                 "overview_construction": round(overview_ms, 2),
                 "first_existing_page_open": first_open_ms,
                 "existing_page_navigation": _summary(navigation_ms),
+                "last_key_to_filtered_list": _summary(search_samples_ms),
                 "last_key_to_filtered_list_p50": round(median(search_samples_ms), 2),
                 "last_key_to_filtered_list_p95": round(_percentile(search_samples_ms, 0.95), 2),
                 "last_key_to_filtered_list_max": round(max(search_samples_ms), 2),
@@ -384,9 +385,41 @@ def _shell_child(import_started, _profile, compatible, controller, _snapshot):
                 raise AssertionError(f"Fixture route unavailable: {route}")
             app.processEvents()
             route_hops.append((perf_counter() - started) * 1000)
+    # Record resident memory after the same navigation sequence, before
+    # constructing the profile fixture. Peak RSS would include import spikes.
+    rss_kib = next((int(line.split()[1]) for line in Path("/proc/self/status").read_text().splitlines()
+                    if line.startswith("VmRSS:")), None)
+    from PyQt6.QtWidgets import QPushButton
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    from ui.tweak_profiles import ProfileSelectionDialog
+
+    button = QPushButton("Review")
+    dialogs = []
+
+    def show_review():
+        review = ProfileSelectionDialog("Profile review", "Review selected changes.",
+                                        [("kde-single-click", "Double-click", True),
+                                         ("kde-tap-to-click", "Tap to click", True)])
+        dialogs.append(review)
+        review.show()
+
+    button.clicked.connect(show_review)
+    button.show()
+    app.processEvents()
+    started = perf_counter()
+    QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+    app.processEvents()
+    if not dialogs or not dialogs[0].isVisible() or len(dialogs[0].selected_ids()) != 2:
+        raise AssertionError("Profile review did not open")
+    review_ms = (perf_counter() - started) * 1000
+    dialogs[0].reject()
+    button.close()
     window.close()
     app.processEvents()
-    return {"system_collection": "disabled: mocked dashboard and tweak snapshot",
+    return {"resident_after_navigation_kib": rss_kib,
+            "fixture_click_to_review_ms": round(review_ms, 2),
+            "system_collection": "disabled: mocked dashboard and tweak snapshot",
             "import_qt_shell_first_event_pump_ms": round(import_to_ready_ms, 2),
             "shell_constructor_and_first_event_pump_ms": round(shell_ms, 2),
             "first_tweaks_route_ms": round(first_page_ms, 2), "warm_route_hops": _summary(route_hops)}
@@ -550,6 +583,7 @@ def main() -> int:
         if args.rpm:
             report["rpm_artifact"] = _rpm_metadata(args.rpm)
         report["limits"] = ["Synthetic catalog; no installed-app inventory or system collection.",
+                            "Profile click measures dialog presentation with two fixture rows, excluding host reads and authorization.",
                             "Offscreen MainWindow uses a Fedora/KDE fixture and mocked collector; native handoffs are not measured.",
                             "Workflow counts stop at observed navigation/review signals, excluding changes, restore and Polkit.",
                             "Fresh processes are not proof of filesystem-cache-cold startup; comparison requires --compare-ref."]

@@ -26,8 +26,21 @@ def handle_insights(
     service = dashboard_service or DashboardService()
     maintenance = service._maintenance()
     profile = SystemManager.get_platform_profile()
+    drift = {}
+    identifier = maintenance.get("blueprint_reference", {}).get("id")
+    if isinstance(identifier, str) and identifier:
+        from core.tasks.setup_intelligence import inspect_active_reference
+        try:
+            report = inspect_active_reference(identifier, lambda: False)
+            if report is not None:
+                drift = report.to_context_summary()
+        except (OSError, RuntimeError, ValueError):
+            # One unreadable reference must not hide independent system insights.
+            drift = {"reference_id": identifier, "sampled_at": 0}
     context = SystemContextService(timeline_store=timeline_store or HealthTimelineStore()).build(
         maintenance=maintenance,
+        blueprint_drift=drift,
+        trend_summary=None if timeline_store is not None else maintenance.get("trend_summary", {}),
         platform_profile=profile,
         now=time.time(),
     )

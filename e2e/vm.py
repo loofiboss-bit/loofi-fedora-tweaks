@@ -339,6 +339,15 @@ class FedoraE2E:
                     self._reboot_guest()
                     code = self._run_guest_tests("after-reboot")
                     self._collect_reports(suffix="-after-reboot")
+                    if code == 0 and self.fedora_release == "45":
+                        from e2e.release_evidence import verify_reports
+
+                        try:
+                            verify_reports(self.reports_dir, self._rpm_evidence, self._reboot_evidence, self.desktop)
+                        except (OSError, ValueError) as exc:
+                            self._evidence_error = str(exc)
+                            print(f"Fedora 45 reboot evidence rejected: {exc}", file=sys.stderr)
+                            code = 1
                 completed = True
                 return code
             except Exception as exc:
@@ -1168,6 +1177,8 @@ printf 'loofi-e2e-fixture\\n' > %{buildroot}/usr/share/loofi-e2e-fixture/probe.t
             "rpm": getattr(self, "_rpm_evidence", None),
             "corrected_qt_runtime": self._qt_runtime[0] if self._qt_runtime else None,
         }
+        if getattr(self, "_evidence_error", None):
+            summary["evidence_error"] = self._evidence_error
         target = self.reports_dir / "summary.json"
         target.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         os.chmod(target, 0o600)

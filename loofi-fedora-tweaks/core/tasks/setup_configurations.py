@@ -325,19 +325,20 @@ def compare_setup(document: SetupDocument, setup_id: str, inventory: InstalledIn
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", target):
                 entries.append(SetupComparisonEntry("application", app.identity, title, "needs_target", message="Choose a local Flatpak installation."))
                 continue
-        exact = any(item.source == app.source and item.ref == app.ref and item.installation == target for item in installed)
-        elsewhere = any(item.source == app.source and item.ref == app.ref for item in installed)
-        if exact:
+        scopes = sorted({item.installation for item in installed if item.source == app.source and item.ref == app.ref})
+        if target in scopes:
             status = "present"
             message = "Application is already installed in the selected installation."
-        elif elsewhere:
+        elif scopes:
             status = "other_installation"
             message = "The same application is installed in a different installation."
         else:
             status = "missing"
             message = "Application is not installed in the selected installation."
         entries.append(SetupComparisonEntry("application", app.identity, title, status,
-                                            desired=f"{app.source} · {target} · {app.ref}", message=message))
+                                            desired=f"{app.source} · {target} · {app.ref}",
+                                            current=f"{app.source} · {', '.join(scopes)} · {app.ref}" if scopes else "",
+                                            message=message))
 
     host_desktop = _desktop_from_states(tweak_states) if current_desktop is None else str(current_desktop)
     if document.profile.settings and document.profile.desktop != host_desktop:
@@ -406,9 +407,11 @@ class SetupLibrary:
         return records
 
     def _read_active_reference(self) -> str:
-        if self.path.is_symlink() or not self.path.exists():
+        if self.path.is_symlink() or not self.path.is_file():
             return ""
         try:
+            if self.path.stat().st_size > MAX_LIBRARY_BYTES:
+                return ""
             payload = json.loads(self.path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
         except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError):
             return ""

@@ -133,24 +133,9 @@ def handle_setup(
 
 
 def _drift(identifier: str, document: Any) -> dict[str, Any]:
-    from core.actions.operation_controller import OperationController
-    from core.actions.stores import ActionRunStore
-    from core.tasks.setup_intelligence import evaluate_drift
-    from core.tasks.tweaks import TweakState, _profile_desktop, snapshot, visible_tweaks
-    from services.software.installed_applications import InstalledApplicationService
-    from services.system import SystemManager
+    from core.tasks.setup_intelligence import inspect_drift
 
-    profile = SystemManager.get_platform_profile()
-    host_desktop = _profile_desktop(profile)
-    controller = OperationController()
-    inventory = InstalledApplicationService().snapshot()
-    states: tuple[TweakState, ...] = ()
-    if document.profile.settings and document.profile.desktop == host_desktop:
-        allowed = {tweak.id for tweak in visible_tweaks(profile)}
-        requested = tuple(key for key, _value in document.profile.settings if key in allowed)
-        states = snapshot(profile, controller.orchestrator.runtime, tweak_ids=requested)
-    runs = ActionRunStore().list_read_only(limit=100)
-    return evaluate_drift(identifier, document, inventory, states, desktop=host_desktop, action_runs=runs).to_dict()
+    return inspect_drift(identifier, document).to_dict()
 
 
 def _compare(identifier: str, document: Any) -> dict[str, Any]:

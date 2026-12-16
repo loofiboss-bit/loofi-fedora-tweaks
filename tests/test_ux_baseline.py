@@ -140,6 +140,8 @@ class TestUxBaselineOffscreenIntegration(unittest.TestCase):
         self.assertEqual(report["measurements"]["system_collection"], "disabled: mocked dashboard and tweak snapshot")
         self.assertGreater(report["measurements"]["import_qt_shell_first_event_pump_ms"], 0)
         self.assertEqual(len(report["measurements"]["warm_route_hops"]["samples_ms"]), 16)
+        self.assertGreater(report["measurements"]["fixture_click_to_review_ms"], 0)
+        self.assertGreater(report["measurements"]["resident_after_navigation_kib"], 0)
 
     def test_invalid_inputs_fail_before_gui_or_measurements(self):
         for arguments in (("--rows", "0"), ("--samples", "0"), ("--catalog-sizes", "bad"), ("--startup-pairs", "-1")):

@@ -1,9 +1,26 @@
 # Verified Maintenance
 
-Loofi Fedora Tweaks v37.1.0 "Nexus" retains one internal orchestrator as the
+The Loofi Fedora Tweaks v38.1.0 "Nexus" candidate retains one internal orchestrator as the
 trust boundary for persistent system changes from both GUI and CLI. Apps,
 Tweaks, Health, and Updates use the same controller while Activity & Recovery keeps
 saved outcomes and follow-up state. Physical desktop validation remains separately documented.
+
+## One approval for selected personal settings
+
+A profile review groups eligible personal settings. Approving the checked
+rows permits each matching change within the lifetime of that review.
+Loofi prepares one action at a time and stops on drift, cancellation, failure
+or an inconclusive verification. Cancellation lets the current operation
+finish safely. Earlier successful changes stay in Activity.
+
+After interruption, **Review unfinished plan…** reads current values and
+requests a new selection and approval. A stored plan can never authorize
+execution. Source changes, app transactions, system settings and repairs
+keep their own reviews and any required desktop authentication.
+
+For an update that needs a restart, open the relevant Activity record.
+A later successful transaction cannot verify an earlier update. Follow the
+record's verification instructions after reboot.
 
 ## The lifecycle
 

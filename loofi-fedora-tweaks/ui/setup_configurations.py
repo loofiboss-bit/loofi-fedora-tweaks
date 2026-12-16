@@ -24,6 +24,12 @@ from services.software.installed_applications import InstalledApplication, Insta
 from ui.components import Card
 
 
+def setup_setting_status(status: str) -> str:
+    if status in {"running", "succeeded", "skipped", "not_started", "unavailable"}:
+        return status
+    return "interrupted" if status in {"interrupted", "cancelled"} else "failed"
+
+
 class SetupConfigurationsPage(QWidget):
     """Inspect selected applications and user settings; mutations go to the shell."""
 
@@ -32,6 +38,7 @@ class SetupConfigurationsPage(QWidget):
     routeRequested = pyqtSignal(str, object)
     compareRequested = pyqtSignal(str)
     applyRequested = pyqtSignal(str)
+    settingsReviewRequested = pyqtSignal(str, object)
     importRequested = pyqtSignal(object)
     profileReviewRequested = pyqtSignal(str, object)
     bundleReviewRequested = pyqtSignal(object)
@@ -71,6 +78,7 @@ class SetupConfigurationsPage(QWidget):
         top.addStretch(1)
         root.addLayout(top)
         self.status = QLabel(self.tr("Read the computer before creating or comparing a configuration."))
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         self.status.setObjectName("setupConfigurationStatus")
         root.addWidget(self.status)
@@ -127,6 +135,7 @@ class SetupConfigurationsPage(QWidget):
         self.comparison_card = Card(self.tr("Latest comparison"), parent=self)
         self.comparison_card.setObjectName("setupComparisonSummaryCard")
         self.comparison_summary_label = QLabel(self)
+        self.comparison_summary_label.setTextFormat(Qt.TextFormat.PlainText)
         self.comparison_summary_label.setWordWrap(True)
         self.comparison_card.add_widget(self.comparison_summary_label)
         self.comparison_card.hide()
@@ -232,7 +241,14 @@ class SetupConfigurationsPage(QWidget):
             self.set_status(self.tr("Select a saved configuration first."))
             return
         try:
-            SetupLibrary().set_active_reference(setup_id)
+            library = SetupLibrary()
+            if library.get_active_reference() == setup_id:
+                library.set_active_reference(None)
+                self._refresh_reference_button()
+                self.set_status(self.tr("Reference cleared. Automatic comparisons are off."))
+                return
+            library.set_active_reference(setup_id)
+            self._refresh_reference_button()
             doc = self._documents.get(setup_id)
             name = doc.name if doc is not None else setup_id[:12]
             self.set_status(self.tr("Active drift reference set to %1.").replace("%1", name))
@@ -486,13 +502,28 @@ class SetupConfigurationsPage(QWidget):
         self._refresh_progress_status()
 
     def _setup_changed(self, _index: int = -1) -> None:
+        if self._selected_setup_id != self.setup_picker.currentData():
+            self.comparison_card.hide()
         self._selected_setup_id = str(self.setup_picker.currentData() or "")
         selected = bool(self._selected_setup_id)
         self.compare_button.setEnabled(selected)
         self.apply_button.setEnabled(selected)
         self.export_button.setEnabled(selected)
         self.remove_button.setEnabled(selected)
+        self._refresh_reference_button()
         self._refresh_progress_status()
+
+    def _refresh_reference_button(self) -> None:
+        selected = self._selected_setup_id
+        try:
+            active = bool(selected) and SetupLibrary().get_active_reference() == selected
+        except (OSError, ValueError):
+            active = False
+        label = self.tr("Clear reference") if active else self.tr("Set as reference")
+        self.reference_button.setEnabled(bool(selected))
+        self.reference_button.setText(label)
+        self.reference_button.setAccessibleName(label)
+        self.reference_button.setToolTip(label if active else self.tr("Mark this configuration as your active drift reference"))
 
     def _refresh_progress_status(self) -> None:
         try:
@@ -514,11 +545,29 @@ class SetupConfigurationsPage(QWidget):
                                      .replace("%1", str(latest.get("status", "unknown")))
                                      .replace("%2", summary))
 
+    def focus_reference(self, identifier: str, report: object = None) -> None:
+        """Open only the requested active reference. Never start an apply flow."""
+        self.reload_setup_library()
+        index = self.setup_picker.findData(identifier)
+        try:
+            available = index > 0 and SetupLibrary().get_active_reference() == identifier
+        except (OSError, ValueError):
+            available = False
+        if not available:
+            self.setup_picker.setCurrentIndex(0)
+            self.set_status(self.tr("This reference is no longer active. Refresh Overview and compare again."))
+            return
+        self.setup_picker.setCurrentIndex(index)
+        if getattr(report, "reference_id", "") == identifier:
+            self.show_comparison(report)
+        else:
+            self.compareRequested.emit(identifier)
+
     def show_comparison(self, comparison: object) -> None:
         entries = tuple(getattr(comparison, "entries", ()))
         counts: dict[str, int] = {}
         for entry in entries:
-            status_name = str(getattr(entry, "status", "unknown"))
+            status_name = str(getattr(entry, "category", getattr(entry, "status", "unknown")))
             counts[status_name] = counts.get(status_name, 0) + 1
         summary_parts = ", ".join(
             f"{count} {status_name.replace('_', ' ')}" for status_name, count in sorted(counts.items())
@@ -537,20 +586,39 @@ class SetupConfigurationsPage(QWidget):
         stamp = getattr(comparison, "sampled_at", 0)
         timestamp = QLabel(self.tr("Read at %1").replace("%1", datetime.fromtimestamp(stamp).astimezone().strftime("%Y-%m-%d %H:%M") if stamp else self.tr("Time unavailable")))
         layout.addWidget(timestamp)
+        reference_id = getattr(comparison, "reference_id", "")
+        if reference_id:
+            name = QLabel(dialog)
+            name.setTextFormat(Qt.TextFormat.PlainText)
+            name.setText(getattr(comparison, "reference_name", ""))
+            layout.addWidget(name)
         table = QTableView(dialog)
+        table.setEditTriggers(QTableView.EditTrigger.NoEditTriggers)
         model = QStandardItemModel(dialog)
         model.setHorizontalHeaderLabels((self.tr("Type"), self.tr("Item"), self.tr("Status"), self.tr("Current"), self.tr("Target"), self.tr("Details")))
         for entry in getattr(comparison, "entries", ()):
-            model.appendRow([QStandardItem(str(getattr(entry, key, ""))) for key in ("kind", "title", "status", "current", "desired", "message")])
+            fields = ("kind", "title", "category" if reference_id else "status", "current", "desired", "message")
+            model.appendRow([QStandardItem(self.tr(str(getattr(entry, key, "")).replace("_", " ")) if key in {"category", "status"}
+                                           else str(getattr(entry, key, ""))) for key in fields])
         table.setModel(model)
         table.setSortingEnabled(True)
         layout.addWidget(table)
+        table.resizeColumnsToContents()
+        if (header := table.horizontalHeader()) is not None:
+            header.setStretchLastSection(True)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        changed = tuple(entry.identity for entry in entries if reference_id and entry.kind == "setting"
+                        and entry.category in {"drifted_unapplied", "drifted_externally"})
+        if changed:
+            review = buttons.addButton(self.tr("Review changed settings…"), QDialogButtonBox.ButtonRole.ActionRole)
+            if review is not None:
+                review.clicked.connect(dialog.accept)
         buttons.rejected.connect(dialog.reject)
         layout.addWidget(buttons)
         self._dialogs.append(dialog)
         dialog.finished.connect(lambda _result: self._dialogs.remove(dialog) if dialog in self._dialogs else None)
-        dialog.exec()
+        if dialog.exec() == QDialog.DialogCode.Accepted and changed:
+            self.settingsReviewRequested.emit(reference_id, changed)
         if dialog in self._dialogs:
             self._dialogs.remove(dialog)
 
@@ -695,10 +763,9 @@ class SetupConfigurationsPage(QWidget):
         if not self._active_progress_id:
             return
         entries = tuple(getattr(result, "entries", ()))
-        failed = False
+        failed = getattr(result, "status", "") in {"blocked", "cancelled", "interrupted", "failed"}
         for item in entries:
-            status = ("succeeded" if item.status == "succeeded" else "skipped" if item.status == "skipped"
-                      else "unavailable" if item.status == "unavailable" else "interrupted" if item.status == "interrupted" else "failed")
+            status = setup_setting_status(item.status)
             failed = failed or status in {"failed", "unavailable", "interrupted"}
             try:
                 plan_id = ""

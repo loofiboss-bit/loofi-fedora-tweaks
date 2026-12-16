@@ -81,7 +81,7 @@ class RpmSession:
     """One session holds the system repository lock until execution completes."""
 
     def __init__(self, *, writable: bool = False) -> None:
-        dnf_base, dnf_repo, dnf_rpm, dnf_transaction, dnf_utils = load_api()
+        dnf_base, dnf_repo, dnf_rpm, dnf_transaction, _dnf_utils = load_api()
 
         self.dnf_base, self.dnf_repo, self.dnf_rpm, self.dnf_transaction = dnf_base, dnf_repo, dnf_rpm, dnf_transaction
         self.base = dnf_base.Base()
@@ -97,7 +97,8 @@ class RpmSession:
         config.get_localpkg_gpgcheck_option().set(True)
         config.get_skip_if_unavailable_option().set(False)
         self.base.setup()
-        if writable and not self.base.lock_system_repo(dnf_utils.LockAccess_WRITE, dnf_utils.LockBlocking_NON_BLOCKING):
+        # Native defaults are WRITE and NON_BLOCKING. Fedora 45 SWIG rejects explicit enum integers.
+        if writable and not self.base.lock_system_repo():
             raise ValueError("Another package operation holds the system repository lock.")
         self.base.get_repo_sack().create_repos_from_system_configuration()
         for repo in self.dnf_repo.RepoQuery(self.base):

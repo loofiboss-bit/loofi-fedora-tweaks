@@ -133,7 +133,7 @@ class InlineNotice(QFrame):
         self.set_notice(kind, title, message)
 
 
-class _WrappedMessageLabel(QLabel):
+class WrappedMessageLabel(QLabel):
     """Reserve wrapped text height after the label receives its actual width."""
 
     def resizeEvent(self, event) -> None:
@@ -152,7 +152,7 @@ class _MessageState(QFrame):
         self.title_label = QLabel(title)
         self.title_label.setObjectName("stateTitle")
         self.title_label.setWordWrap(True)
-        self.message_label = _WrappedMessageLabel(message)
+        self.message_label = WrappedMessageLabel(message)
         self.message_label.setObjectName("stateMessage")
         self.message_label.setWordWrap(True)
         self.body.addWidget(self.title_label)

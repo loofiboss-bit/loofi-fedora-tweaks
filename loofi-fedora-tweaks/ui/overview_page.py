@@ -7,16 +7,17 @@ import math
 
 from PyQt6.QtCore import QPointF, QTimer, Qt, pyqtSignal
 from PyQt6.QtGui import QFont, QLinearGradient, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import QGridLayout, QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
 
 from core.plugins.interface import PluginInterface
 from core.tasks.next_steps import next_steps
 from core.product_catalog import plugin_metadata_for_module
 from ui.components.actions import QuietButton, SecondaryButton
 from ui.components.cards import Card
-from ui.components.feedback import InlineNotice, StatusBadge
+from ui.components.feedback import DetailsDisclosure, InlineNotice, StatusBadge, WrappedMessageLabel
 from ui.design import semantic_qcolor
 from ui.guide_panel import GuidePanel
+from ui.profile_resume import ProfileResumeCard
 
 
 class MetricGraph(QWidget):
@@ -275,6 +276,9 @@ class OverviewPage(QWidget, PluginInterface):
             description=self.tr("Show the optional first-run guidance."),
         )
         self.show_intro_button.clicked.connect(self._show_intro)
+        self.jump_start_button = QuietButton(self.tr("Smart Start"), description=self.tr("Choose a desktop goal"))
+        self.jump_start_button.clicked.connect(self._focus_smart_start)
+        header.addWidget(self.jump_start_button)
         self.show_intro_button.hide()
         self.refresh_button = SecondaryButton(self.tr("Refresh"), description=self.tr("Refresh system measurements"))
         self.refresh_button.clicked.connect(self._refresh)
@@ -285,8 +289,27 @@ class OverviewPage(QWidget, PluginInterface):
         self.notice = InlineNotice(self.tr("Collecting system information"), self.tr("Measurements run while this page is visible."))
         self.notice.setObjectName("overviewNotice")
         root.addWidget(self.notice)
-        self.intro_card = Card(self.tr("Start with a useful setting"), self.tr("Find a control, review motion preferences, or see what is installed."), parent=self)
+        self.resume_card = ProfileResumeCard(self)
+        self.resume_card.openRequested.connect(lambda: self.contextRouteRequested.emit("tune", {"section": "profiles"}))
+        root.addWidget(self.resume_card)
+        self.intro_card = Card(self.tr("Smart Start"), self.tr("Choose a goal. Review each setting and apply only the changes you want."), parent=self)
         self.intro_card.setObjectName("overviewIntro")
+        self.goal = QComboBox(self.intro_card)
+        self.goal.setAccessibleName(self.tr("Choose a desktop goal"))
+        self.goal.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.goal.setMinimumContentsLength(12)
+        self.intro_card.add_widget(self.goal)
+        self.goal_detail = WrappedMessageLabel()
+        self.goal_detail.setWordWrap(True)
+        self.goal_detail.setObjectName("cardDescription")
+        self.intro_card.add_widget(self.goal_detail)
+        self.review_goal = SecondaryButton(self.tr("Review settings"))
+        self.review_goal.clicked.connect(self._review_goal)
+        self.goal.currentIndexChanged.connect(self._describe_goal)
+        self.intro_card.add_widget(self.review_goal)
+        self.guide_start = QuietButton(self.tr("Open setup guide"))
+        self.guide_start.clicked.connect(lambda: self.open_guide("get-fedora-ready"))
+        self.intro_card.add_widget(self.guide_start)
         self._intro_buttons = {}
         for task_id, title in (("click-behavior", "Find click behavior"), ("reduced-motion", "Review Reduced motion"), ("installed", "Open Installed")):
             button = QuietButton(self.tr(title))
@@ -382,6 +405,29 @@ class OverviewPage(QWidget, PluginInterface):
         self._cards["temperature"].add_widget(self._temp_container)
         root.addStretch()
         self._reflow(900)
+        self.set_platform_profile(profile)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.resume_card.refresh()
+
+    def _focus_smart_start(self):
+        self._intro_reopened = True
+        self._update_intro_visibility()
+        target = self.goal if self.goal.count() else self.guide_start
+        target.setFocus(Qt.FocusReason.ShortcutFocusReason)
+
+    def _describe_goal(self):
+        detail = self.goal.currentData(Qt.ItemDataRole.ToolTipRole) or ""
+        self.goal_detail.setText(detail)
+        if self.goal_detail.isVisible():
+            self.goal_detail.setMinimumHeight(max(1, self.goal_detail.heightForWidth(self.goal_detail.width())))
+        self.review_goal.setAccessibleDescription(detail)
+
+    def _review_goal(self):
+        preset_id = self.goal.currentData()
+        if preset_id:
+            self.contextRouteRequested.emit("tune", {"section": "profiles", "preset_id": preset_id})
 
     def metadata(self):
         return plugin_metadata_for_module(__name__)
@@ -398,14 +444,24 @@ class OverviewPage(QWidget, PluginInterface):
         self.profile = profile
         desktop = str(getattr(getattr(profile, "desktop", None), "value", "unknown"))
         self._intro_buttons["click-behavior"].setVisible(desktop in {"kde", "gnome"})
-        try:
-            from core.tasks.tweak_presets import profile_for_preset
+        from core.tasks.tweak_presets import list_presets, profile_for_preset
 
-            profile_for_preset("reduced-motion", profile)
-            reduced_motion = True
-        except (ImportError, ValueError, TypeError):
-            reduced_motion = False
-        self._intro_buttons["reduced-motion"].setVisible(reduced_motion)
+        previous = self.goal.currentData()
+        self.goal.clear()
+        for preset in list_presets():
+            try:
+                profile_for_preset(preset.id, profile)
+            except ValueError:
+                continue
+            self.goal.addItem(self.tr(preset.name), preset.id)
+            self.goal.setItemData(self.goal.count() - 1, self.tr(preset.description), Qt.ItemDataRole.ToolTipRole)
+        available = self.goal.count() > 0
+        self._intro_buttons["reduced-motion"].setVisible(self.goal.findData("reduced-motion") >= 0)
+        for widget in (self.goal, self.goal_detail, self.review_goal):
+            widget.setVisible(available)
+        if available:
+            self.goal.setCurrentIndex(max(0, self.goal.findData(previous)))
+            self._describe_goal()
         self._load_intro_preference()
 
     def _load_intro_preference(self) -> None:
@@ -450,13 +506,13 @@ class OverviewPage(QWidget, PluginInterface):
                     self._intro_dismissed = False
             except (ImportError, OSError, RuntimeError, TypeError, ValueError):
                 self.notice.set_notice("error", self.tr("Could not save preference"), self.tr("The introduction is open for this session."))
-        self._intro_reopened = True
-        self._update_intro_visibility()
+        self._focus_smart_start()
 
     def _update_intro_visibility(self) -> None:
         visible = self._intro_reopened or (not self._intro_dismissed and not self._has_registered_problem)
         self.intro_card.setVisible(visible)
         self.show_intro_button.setVisible(not visible)
+        self.jump_start_button.setVisible(visible)
 
     def set_controller(self, controller):
         if self._controller is controller:
@@ -494,6 +550,7 @@ class OverviewPage(QWidget, PluginInterface):
     def _refresh(self):
         self.refresh_button.setEnabled(False)
         QTimer.singleShot(800, lambda: self.refresh_button.setEnabled(not self._paused))
+        self.resume_card.refresh()
         self.refreshRequested.emit()
         if self._controller is not None:
             self._controller.refresh()
@@ -605,7 +662,10 @@ class OverviewPage(QWidget, PluginInterface):
                 detail = self._format_insight_detail(step)
                 row.layout().itemAt(0).widget().setText(self._format_insight_title(step))
                 row.layout().itemAt(1).widget().setText(detail)
-                row.layout().itemAt(2).widget().setAccessibleDescription(detail)
+                button = row.layout().itemAt(2).widget()
+                button.setText(self.tr(step.button))
+                button.setAccessibleDescription(detail)
+                self._set_evidence(row.layout().itemAt(3).widget(), step)
             return
         for row in self._next_step_rows:
             self.next_steps_card.body.removeWidget(row)
@@ -622,7 +682,7 @@ class OverviewPage(QWidget, PluginInterface):
             label.setWordWrap(True)
             label.setTextFormat(Qt.TextFormat.PlainText)
             detail = self._format_insight_detail(step)
-            reason = QLabel(detail)
+            reason = WrappedMessageLabel(detail)
             reason.setWordWrap(True)
             reason.setTextFormat(Qt.TextFormat.PlainText)
             reason.setObjectName("cardDescription")
@@ -632,11 +692,35 @@ class OverviewPage(QWidget, PluginInterface):
             layout.addWidget(label)
             layout.addWidget(reason)
             layout.addWidget(button)
+            evidence = DetailsDisclosure(summary=self.tr("Why this suggestion?"))
+            evidence.details.setMaximumHeight(120)
+            self._set_evidence(evidence, step)
+            layout.addWidget(evidence)
             self.next_steps_card.add_widget(row)
             self._next_step_rows.append(row)
 
+    def _set_evidence(self, disclosure, step):
+        lines = [self.tr("Last measured: %1").replace("%1", _format_time(step.sampled_at))] if step.sampled_at is not None else []
+        if getattr(step, "sources", ()):
+            sources = ", ".join(self.tr(source.replace("_", " ")) for source in step.sources)
+            lines.append(self.tr("Source: %1").replace("%1", sources))
+        for key, value in getattr(step, "evidence", ()) or ():
+            if key == "Differences" and step.id == "blueprint-drift":
+                counts = []
+                for item in value.split(", "):
+                    number, _, label = item.partition(" ")
+                    counts.append(f"{self.tr(label).capitalize()}: {number}" if number.isdecimal() and label else item)
+                value = ", ".join(counts)
+            lines.append(f"{self.tr(str(key))}: {value}")
+        plain_text = "\n".join(lines)
+        if disclosure.details.toPlainText() != plain_text:
+            disclosure.set_details(plain_text)
+        disclosure.setVisible(bool(lines))
+
     def _format_insight_title(self, step) -> str:
         title = self.tr(step.title)
+        if step.id == "blueprint-drift":
+            title = self.tr("Changes to %1").replace("%1", dict(getattr(step, "evidence", ()) or ()).get("Reference", "Blueprint"))
         severity = str(getattr(step, "severity", "info") or "info")
         if severity == "critical":
             return f"[{self.tr('Critical')}] {title}"
@@ -646,10 +730,10 @@ class OverviewPage(QWidget, PluginInterface):
 
     def _format_insight_detail(self, step) -> str:
         parts = [self.tr(step.reason)]
-        if step.sampled_at is not None:
-            parts.append(_format_time(step.sampled_at))
         evidence = getattr(step, "evidence", ()) or ()
-        if evidence:
+        if step.id == "blueprint-drift":
+            parts = [self.tr("Your current desktop differs from the selected reference.")]
+        elif evidence:
             summary = ", ".join(f"{self.tr(str(k))}: {v}" for k, v in evidence[:2])
             parts.append(summary)
         benefit = str(getattr(step, "benefit", "") or "")
@@ -759,13 +843,14 @@ class OverviewPage(QWidget, PluginInterface):
                            if not self._cards[group].isHidden()]
         for index, group in enumerate(visible_details):
             self.detail_grid.addWidget(self._cards[group], index // details, index % details)
+        maintenance_columns = 1 if columns == 1 else len(self._maintenance)
         for index, (card, label) in enumerate(self._maintenance.values()):
-            self.maintenance_grid.addWidget(card, 0, index)
+            self.maintenance_grid.addWidget(card, index // maintenance_columns, index % maintenance_columns)
         for column in range(columns):
             self.main_grid.setColumnStretch(column, 1)
         for column in range(details):
             self.detail_grid.setColumnStretch(column, 1)
-        for column in range(len(self._maintenance)):
+        for column in range(maintenance_columns):
             self.maintenance_grid.setColumnStretch(column, 1)
 
     def cleanup(self):

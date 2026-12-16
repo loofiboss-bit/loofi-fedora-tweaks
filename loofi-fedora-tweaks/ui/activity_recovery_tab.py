@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from core.actions.recovery_presentation import recovery_presentation
+from ui.profile_resume import ProfileResumeCard
 
 import math
 from collections.abc import Iterable, Mapping
@@ -142,6 +143,7 @@ def _journal_thread_finished(worker: ActivityJournalWorker, workers: set[Activit
 class ActivityRecoveryTab(QWidget, PluginInterface):
     """Explicitly loaded activity ledger with inert recovery metadata."""
 
+    contextRouteRequested = pyqtSignal(str, object)
     actionCenterRequested = pyqtSignal(str, object)
     runVerificationRequested = pyqtSignal(str)
     _METADATA = plugin_metadata_for_module(__name__)
@@ -204,6 +206,9 @@ class ActivityRecoveryTab(QWidget, PluginInterface):
         )
         notice.setObjectName("activityTrustNotice")
         self.scaffold.add_widget(notice)
+        self.resume_card = ProfileResumeCard(self)
+        self.resume_card.openRequested.connect(lambda: self.contextRouteRequested.emit("tune", {"section": "profiles"}))
+        self.scaffold.add_widget(self.resume_card)
 
         filter_row = QGridLayout()
         self.activity_view_filter = QComboBox()
@@ -492,6 +497,7 @@ class ActivityRecoveryTab(QWidget, PluginInterface):
 
     def showEvent(self, event: Any) -> None:
         super().showEvent(event)
+        self.resume_card.refresh()
         if self._initial_load_started:
             return
         self._initial_load_started = True

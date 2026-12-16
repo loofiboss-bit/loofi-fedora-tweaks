@@ -1,19 +1,32 @@
 # Loofi Fedora Tweaks — User Guide
 
-> Current release: v37.1.0 "Nexus" (2026-12-11), targeting Fedora 44 and Fedora 45 (KDE Plasma 6 primary, GNOME and Atomic supported within their documented capability boundaries). See [v37.1.0 release notes](releases/RELEASE-NOTES-v37.1.0.md).
+> This guide describes the [v38.1.0 Nexus](releases/RELEASE-NOTES-v38.1.0.md)
+> for Fedora 44 and 45. The release candidate passed Fedora 45 KDE Wayland VM checks.
+> Desktop and deployment support depends on the capabilities detected locally.
 
 This guide covers the supported GUI and CLI. For a short first run, see
 [Getting Started](BEGINNER_QUICK_GUIDE.md). For operator detail, see
 [Advanced administration](ADVANCED_ADMIN_GUIDE.md).
 
-The **v37.1.0 Nexus** release expands **v36.2.0 Blueprint** with Fedora 45 as
-the default release policy target, local deterministic **System Insights** on
-Overview and `--cli insights`, **Blueprint 2.0** promoted to a first-class
-Everyday sidebar destination (version lineage, side-by-side diffs, external-change
-drift attribution, RPM-vs-Flatpak conflict detection, opt-in `loofi.setup/v2`),
-Plasma 6 / Fedora 45 platform fixes, non-causal subsystem correlation in Health
-with 1-click **System Check & Trends** access, and Swedish (`sv.qm`) localization.
-See [release notes](releases/RELEASE-NOTES-v37.1.0.md).
+## Choose a starting point
+
+- **Personalize a desktop.** Open **Overview → Smart Start** and choose a goal, such as **Focus**. **Review settings** shows the current and proposed values. Clear any unwanted rows. **Apply selected settings** approves those personal settings together. Loofi checks each value again before changing it and reads it back afterwards. A changed value or failed check stops the remaining work.
+- **Return to a saved configuration.** Select your reference in **Blueprint**. When Overview reports differences, choose **Review Blueprint** to compare that reference with this computer. Use **Review changed settings…** for personal settings. Check the source and installation scope of any app separately. A partial inventory can leave an app unresolved.
+- **Investigate maintenance.** Expand **Why this suggestion?** when available to inspect the time and supporting observations. Follow the suggestion to the matching update, Flatpak, diagnosis, trend or Activity record. Reviewing a suggestion makes no change. To inspect the local observations in a terminal, run `loofi-fedora-tweaks --cli --json insights`.
+
+### Continue after an interruption
+
+Use **Overview → Open profiles** or **Tweaks → Profiles**. Choose the unfinished
+plan by name and desktop, then **Review unfinished plan…**. The current values
+are read again. Previously completed rows, settings that already match and
+unsupported changes cannot be selected. If an earlier result is unavailable,
+check **Activity** before considering a separate new change.
+
+Approve only the remaining rows you want to apply now. Unchecking a remaining
+change defers it. **Cancel** leaves the plan available. **Forget plan…** removes
+the selected reminder after confirmation and leaves desktop values and Activity
+history intact. For an interrupted Blueprint configuration, compare it again
+in **Blueprint** before reviewing remaining work.
 
 ## Product scope
 

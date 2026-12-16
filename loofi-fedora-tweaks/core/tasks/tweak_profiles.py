@@ -228,7 +228,8 @@ def review_profile(profile: TweakProfile, controller: OperationController, *, is
 
 def apply_profile(review: ProfileReview, controller: OperationController, *, confirmed: bool,
                   selected_ids: Iterable[str] | None = None, is_cancelled: Callable[[], bool] | None = None,
-                  clock: Callable[[], float] = time.time) -> ProfileResult:
+                  clock: Callable[[], float] = time.time,
+                  progress: Callable[[ProfileEntryResult], None] | None = None) -> ProfileResult:
     """Confirm the local review, then prepare only one matching action at a time."""
     if not confirmed:
         return ProfileResult("confirmation_required", (), "Review the profile and explicitly confirm its changes.")
@@ -243,10 +244,12 @@ def apply_profile(review: ProfileReview, controller: OperationController, *, con
         if entry.id not in selected:
             results.append(ProfileEntryResult(entry.id, "skipped", entry.message or "Not selected or already matches."))
             continue
-        if stopped:
+        if final != "succeeded":
             results.append(ProfileEntryResult(entry.id, "not_started", stopped))
             continue
         try:
+            if progress is not None:
+                progress(ProfileEntryResult(entry.id, "running", ""))
             now = clock()
             if is_cancelled and is_cancelled():
                 final, stopped = "cancelled", "Profile cancelled; remaining settings were not changed."
@@ -297,8 +300,13 @@ def apply_profile(review: ProfileReview, controller: OperationController, *, con
                             if not outcome.success:
                                 final, stopped = outcome.status, message
                             results.append(ProfileEntryResult(entry.id, entry_status, message, outcome.run_id))
-                            continue
         except (ActionCenterError, OSError, RuntimeError, TypeError, ValueError, TimeoutExpired) as exc:
             final, stopped = "failed", str(exc)
-        results.append(ProfileEntryResult(entry.id, final, stopped))
+        if not results or results[-1].id != entry.id:
+            results.append(ProfileEntryResult(entry.id, final, stopped))
+        if progress is not None:
+            try:
+                progress(results[-1])
+            except (OSError, ValueError) as exc:
+                final, stopped = "interrupted", f"Could not save setting progress. Review current values before continuing. {exc}"
     return ProfileResult(final, tuple(results), stopped or "Selected settings were independently verified. Previous values remain in Activity.")

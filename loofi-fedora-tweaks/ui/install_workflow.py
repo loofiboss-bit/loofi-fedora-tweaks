@@ -572,15 +572,24 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
             self.installed_card.set_search(self.search_input.text())
             return
 
-        records = self.catalog.all(context=self.context)
+        query = self.search_input.text()
+        category = str(self.category_filter.currentData() or "")
         discovered_view = self.discovery_toggle.isChecked()
-        if discovered_view:
-            records = tuple(record for record, _ in self.catalog.search(self.search_input.text(), category=str(self.category_filter.currentData() or ""), context=self.context) if not self._show_selected or record.id in self._selected_ids)[:100]
-            self._catalog_rows_initialized = False
-        self._selected_ids.intersection_update(
-            record.id for record in self.catalog.all(context=self.context) if self.catalog.eligibility(record, self.context).selectable
-        )
-        if not self._catalog_rows_initialized or self._row_context != self.context:
+        # Validate only actual selections. A metadata catalog can contain
+        # thousands of entries and filtering does not change eligibility.
+        for key in tuple(self._selected_ids):
+            record = self.catalog.get(key)
+            if record is None or not self.catalog.eligibility(record, self.context).selectable:
+                self._selected_ids.discard(key)
+        selected_only = self._show_selected and current_view == "catalog"
+        results = self.catalog.search(query, category=category, context=self.context) if not selected_only else ()
+        matches = self._selected_ids if selected_only else {record.id for record, _ in results}
+        if discovered_view or not self._catalog_rows_initialized or self._row_context != self.context:
+            records = self.catalog.all(context=self.context)
+            if discovered_view:
+                # The selected view must also include choices hidden by the last query.
+                records = (tuple(record for record in records if record.id in matches)
+                           if selected_only else tuple(record for record, _ in results[:100]))[:100]
             self.application_list.blockSignals(True)
             self.application_list.clear()
             self._rows.clear()
@@ -602,13 +611,10 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
             self._row_context = self.context
             self._catalog_rows_initialized = True
 
-        query = self.search_input.text()
-        category = str(self.category_filter.currentData() or "")
-        matches = set(self._selected_ids) if self._show_selected and current_view == "catalog" else {
-            record.id for record, _eligibility in self.catalog.search(query, category=category, context=self.context)
-        }
         for application_id, (_record, _eligibility, item) in self._rows.items():
-            item.setHidden(application_id not in matches)
+            hidden = application_id not in matches
+            if item.isHidden() != hidden:
+                item.setHidden(hidden)
         count = len(matches)
         if self._show_selected and current_view == "catalog":
             self.match_summary.setText(self.tr("%1 selected applications").replace("%1", str(count)) if count else self.tr("No applications selected."))
@@ -716,7 +722,8 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
             if row is not None and layout is not None:
                 height = layout.totalHeightForWidth(width)
                 row_height = max(row.sizeHint().height(), height)
-                item.setSizeHint(QSize(0, row_height))
+                if item.sizeHint().height() != row_height:
+                    item.setSizeHint(QSize(0, row_height))
                 total_height += row_height
         # Only the body scrolls; the catalog grows to its complete content.
         target_height = max(36, total_height + self.application_list.frameWidth() * 2)

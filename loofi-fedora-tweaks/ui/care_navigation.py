@@ -1,12 +1,36 @@
 """Care workflow presentation reuses existing navigation and read-only workers."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 
 class CareNavigationMixin:
     def _open_route_request(self: Any, route_id: str, _preselection=None) -> None:
         """Navigate through the canonical manifest; metadata remains inert."""
+        if isinstance(_preselection, dict) and "preset_id" in _preselection:
+            from core.tasks.tweak_presets import BY_PRESET_ID
+
+            preset_id = _preselection["preset_id"]
+            if (route_id == "tune" and set(_preselection) == {"section", "preset_id"}
+                    and _preselection["section"] == "profiles"
+                    and isinstance(preset_id, str) and preset_id in BY_PRESET_ID):
+                self._review_smart_preset(preset_id)
+            return
+        if isinstance(_preselection, dict) and "setup_id" in _preselection:
+            identifier = _preselection["setup_id"]
+            if (route_id == "setup" and set(_preselection) == {"setup_id"}
+                    and isinstance(identifier, str) and re.fullmatch(r"[a-f0-9]{64}", identifier)):
+                report = getattr(getattr(self, "_dashboard_controller", None), "blueprint_report", None)
+                if self.switch_to_route("setup"):
+                    entry = self._sidebar_index.get("setup")
+                    if entry is not None:
+                        self._real_widget_for_entry(entry).focus_reference(identifier, report)
+            return
+        if isinstance(_preselection, dict) and "subview" in _preselection:
+            if route_id == "health" and _preselection == {"subview": "check"}:
+                self.switch_to_route("maintenance:health-timeline")
+            return
         if route_id == "setup" and isinstance(_preselection, dict) and set(_preselection) == {"add_application"}:
             if self.switch_to_route("setup"):
                 entry = self._sidebar_index.get("setup")

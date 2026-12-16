@@ -5,6 +5,7 @@ from typing import Any
 
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import (
+    QComboBox,
     QGridLayout,
     QLabel,
     QLineEdit,
@@ -14,6 +15,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from core.tasks.profile_progress import ProfileProgress
 from core.tasks.tweaks import BY_ID
 
 
@@ -35,6 +37,19 @@ class ProfileLibraryView(QWidget):
         ))
         explanation.setWordWrap(True)
         layout.addWidget(explanation)
+        pending = QGridLayout()
+        self.pending_plans = QComboBox()
+        self.pending_plans.setAccessibleName(self.tr("Unfinished personal settings"))
+        self.pending_plans.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.resume_button = self._button("Review unfinished plan…", "Review unfinished plan")
+        self.dismiss_button = self._button("Forget plan…", "Forget unfinished plan")
+        pending.addWidget(self.pending_plans, 0, 0, 1, 2)
+        pending.addWidget(self.resume_button, 1, 0)
+        pending.addWidget(self.dismiss_button, 1, 1)
+        self.resume_button.clicked.connect(lambda: self.actionRequested.emit("resume", self.pending_plans.currentData()))
+        self.dismiss_button.clicked.connect(lambda: self.actionRequested.emit("dismiss", self.pending_plans.currentData()))
+        self.set_pending_plans(())
+        layout.addLayout(pending)
         self.search = QLineEdit()
         self.search.setPlaceholderText(self.tr("Search profile names and settings…"))
         self.search.setAccessibleName(self.tr("Search profile library"))
@@ -81,6 +96,15 @@ class ProfileLibraryView(QWidget):
         secondary.addWidget(self.load_button, 1, 1)
         layout.addLayout(secondary)
 
+    def set_pending_plans(self, plans: tuple[ProfileProgress, ...]) -> None:
+        self.pending_plans.clear()
+        for plan in plans:
+            verified = sum(step.status == "succeeded" for step in plan.steps)
+            detail = self.tr("%1 of %2 verified").replace("%1", str(verified)).replace("%2", str(len(plan.steps)))
+            self.pending_plans.addItem(f"{plan.name} [{plan.desktop}] — {detail}", plan)
+        for widget in (self.pending_plans, self.resume_button, self.dismiss_button):
+            widget.setVisible(bool(plans))
+
     def _button(self, label: str, accessible: str) -> QPushButton:
         button = QPushButton(self.tr(label))
         button.setAccessibleName(self.tr(accessible))
@@ -89,7 +113,7 @@ class ProfileLibraryView(QWidget):
 
     def set_entries(self, entries: Any, *, selected_id: str = "", errors: Any = ()) -> None:
         self._all_entries = tuple(entries)
-        self._read_errors = tuple(str(item) for item in errors)
+        self._read_errors = tuple(self.tr(str(item)) for item in errors)
         self.library_notice.setText(" ".join(self._read_errors) if self._read_errors else self.tr("Search by profile name or supported setting."))
         self._selected_id = selected_id or getattr(self.selected_entry(), "id", "")
         self._apply_filter()

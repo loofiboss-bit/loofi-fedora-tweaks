@@ -30,6 +30,8 @@ def history_payload(vector: list[str]) -> dict:
         value = json.loads(output)
     except (ValueError, TypeError) as error:
         raise RuntimeError('Independent DNF history is malformed') from error
+    if isinstance(value, list):
+        value = {'items': value}
     if not isinstance(value, dict) or not isinstance(value.get('items'), list) or len(value['items']) > HISTORY_MAX_ITEMS:
         raise RuntimeError('Independent DNF history is malformed or exceeds its item limit')
     return value
@@ -168,6 +170,20 @@ def qualify_application_cycle() -> dict:
     return report
 
 
+def configure_offline_repo(repo: Path, public_key: Path) -> None:
+    # Fedora 45 also loads vendor repositories from /usr/share/dnf5/repos.d.
+    # Limit every DNF invocation in the disposable guest to our signed repository.
+    repos = Path('/etc/loofi-e2e-repos')
+    repos.mkdir()
+    (repos / 'loofi-offline-fixture.repo').write_text(
+        f'[loofi-offline-fixture]\nname=Loofi signed offline fixture\nbaseurl=file://{repo}\nenabled=1\ngpgcheck=1\nrepo_gpgcheck=1\ngpgkey=file://{public_key}\n')
+    with Path('/etc/dnf/libdnf5.conf.d/99-loofi-e2e.conf').open('x') as dropin:
+        dropin.write(f'[main]\nreposdir={repos}\n')
+    effective = command(['dnf5', '--dump-main-config'])
+    if f'reposdir = {repos}' not in effective.splitlines():
+        raise RuntimeError('DNF did not isolate the signed offline repository')
+
+
 def prepare() -> None:
     guard()
     if REPORT.exists():
@@ -212,14 +228,7 @@ printf '{version}\\n' > %{{buildroot}}/usr/share/{NAME}/version
         shutil.copy2(rpm, repo)
     command(['createrepo_c', str(repo)])
     command(['gpg', '--homedir', str(keyring), '--batch', '--yes', '--armor', '--detach-sign', str(repo / 'repodata/repomd.xml')])
-    # The entire overlay is disposable. Disable external repos only after the
-    # desktop suite has finished, so --refresh cannot access the network.
-    disabled = ROOT / 'original-repos'
-    disabled.mkdir()
-    for path in Path('/etc/yum.repos.d').glob('*.repo'):
-        shutil.move(str(path), disabled / path.name)
-    Path('/etc/yum.repos.d/loofi-offline-fixture.repo').write_text(
-        f'[loofi-offline-fixture]\nname=Loofi signed offline fixture\nbaseurl=file://{repo}\nenabled=1\ngpgcheck=1\nrepo_gpgcheck=1\ngpgkey=file://{public_key}\n')
+    configure_offline_repo(repo, public_key)
     command(['dnf5', '--assumeyes', 'makecache'])
     sentinel = ROOT / 'preserved-user-data.txt'
     sentinel.write_text('Preserve data across the offline update\n')

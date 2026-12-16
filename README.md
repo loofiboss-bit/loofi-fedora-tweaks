@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/images/readme-banner.svg" alt="Loofi Fedora Tweaks — v37.1.0 Nexus" width="100%"/>
+  <img src="docs/images/readme-banner.svg" alt="Loofi Fedora Tweaks — v38.1.0 Nexus" width="100%"/>
 </p>
 
 <p align="center">
-  <a href="https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v37.1.0"><img src="https://img.shields.io/badge/Release-v37.1.0_Nexus-6B5CE7?style=for-the-badge&logo=github" alt="Release v37.1.0 Nexus"/></a>
+  <a href="docs/releases/RELEASE-NOTES-v38.1.0.md"><img src="https://img.shields.io/badge/Release-v38.1.0_Nexus-6B5CE7?style=for-the-badge&logo=github" alt="Release v38.1.0 Nexus"/></a>
   <a href="https://github.com/loofiboss-bit/loofi-fedora-tweaks/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/loofiboss-bit/loofi-fedora-tweaks/ci.yml?branch=master&style=for-the-badge&logo=githubactions&label=CI" alt="CI"/></a>
   <a href="https://copr.fedorainfracloud.org/coprs/loofitheboss/loofi-fedora-tweaks/"><img src="https://img.shields.io/badge/COPR-Fedora_44_%26_45-3C6DF0?style=for-the-badge&logo=fedora&logoColor=white" alt="COPR Fedora 44 and 45"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2EA043?style=for-the-badge" alt="MIT License"/></a>
@@ -47,20 +47,17 @@ Expand **Tools** in the sidebar footer group for **System**, **Storage**,
 **Network**, **Security**, and **Logs**, or press `Ctrl+K` anywhere to jump to a
 setting, profile, guide, or symptom without changing system state.
 
-## What's new in v37.1.0 "Nexus"
+## What's new in v38.1.0 "Nexus"
 
-The **[v37.1.0 Nexus](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v37.1.0)** release
-(2026-12-11, targeting Fedora 44 and Fedora 45 across KDE Plasma 6) builds on `v36.2.0 Blueprint`, `v36.1.0 Blueprint`, `v35.0.0 Everyday`, and `v33.0.1 Concord`:
+The release candidate passed the Fedora 45 KDE Wayland reboot checks.
+The [release notes](docs/releases/RELEASE-NOTES-v38.1.0.md) describe the verified RPM and the limits of testing.
 
-- **Fedora 45 default & unified architecture:** Promoted `FedoraReleasePolicy.fedora45_qualified()` as runtime default (`44`/`45` supported, `46-preview` preview), fixed `MaintenanceTrendAnalyzer` incomplete/cross-producer false resolution, introduced a unified Qt-free `SystemContextService`, and deleted dead legacy UI/diagnostic modules.
-- **Local deterministic System Insights:** Added `InsightsEngine` (`core/insights/`) and `loofi-fedora-tweaks --cli insights [--json]` surfacing explainable, evidence-backed recommendations on **Overview** without external AI or background daemons.
-- **Blueprint 2.0 (Configuration Intelligence):** Promoted **Blueprint** to a primary Everyday sidebar destination (7 items), preserved 100% `loofi.setup/v1` compatibility while adding opt-in `loofi.setup/v2`, local library v2 lineage & active drift references, side-by-side diffs, external-change drift attribution, RPM-vs-Flatpak conflict detection, selective restore planning, and `setup diff|drift|history|export` CLI commands.
-- **Fedora 45 / KDE Plasma 6 & Smart Troubleshooting:** Updated KWin scripting to Plasma 6 APIs, added `plasma-login-manager` and F45 DNF5 repo path support, fixed `kscreen-doctor --json`, hybrid GPU sysfs detection, NVMe/Btrfs probes, added subsystem-matched non-causal correlation and `graphics_plasma_problem` / `post_change_regression` profiles, and added 1-click **System Check & Trends** access from **Health**.
-- **Security, performance & Swedish (`sv`) localization:** Enforced AST `direct-pkexec` boundary checks, `LC_ALL=C`-hardened probes, platform/maintenance caching, suspended NVIDIA dGPU guards, parallelized tweak snapshots, and unlocked `I18nManager` + `QTranslator` in **Settings** with compiled Swedish (`sv.qm`) translations.
+- **Set up a desktop.** Choose a goal in **Overview → Smart Start**. Review current and proposed values together, then approve the selected personal settings once. Loofi checks each result before continuing.
+- **Return to your configuration.** Compare this computer with your active **Blueprint** reference. Review changed settings separately from apps and sources.
+- **Investigate a problem.** Open **Why this suggestion?** to see the observations behind a recommendation. Follow the link to the relevant update, Flatpak installation, health trend, or recorded change.
+- **Resume safely.** Open **Tweaks → Profiles → Review unfinished plan** after an interruption. Loofi reads current values again and asks for fresh approval. Verified steps stay out of the selection.
 
-See the [v37.1.0 release notes](docs/releases/RELEASE-NOTES-v37.1.0.md),
-[publication evidence](docs/reports/V37.1.0_RELEASE_PUBLICATION.md), and
-[product definition](docs/PRODUCT.md) for full details and evidence boundaries.
+The [user guide](docs/USER_GUIDE.md) covers the GUI and read-only CLI reports.
 
 ### My Fedora configuration
 
@@ -74,6 +71,8 @@ applications and supported desktop settings as portable data-only
 - **CLI inspection:** `setup list`, `setup show SETUP_ID`, `setup compare SETUP_ID`, `setup diff LEFT_ID RIGHT_ID`, `setup drift [SETUP_ID]`, `setup history SETUP_ID`, and `setup export SETUP_ID OUTPUT` (with `--json`).
 
 ## Install
+
+After installation, check your version with `loofi-fedora-tweaks --version`.
 
 ### Fedora COPR (`fedora-44-x86_64` and `fedora-45-x86_64`)
 
