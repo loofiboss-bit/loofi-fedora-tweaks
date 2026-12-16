@@ -142,7 +142,7 @@ class FlatpakAccessService:
         if snapshot.unknown_sources or not any(app.ref == ref and app.installation == installation for app in snapshot.applications):
             return FlatpakAccessReport(ref, installation, error="The exact installed application identity could not be confirmed.")
         app_id = ref.split("/")[1]
-        vectors = [("declared", installation, ("flatpak", "info", flag, "--show-metadata", ref))]
+        vectors: list[tuple[str, str, tuple[str, ...]]] = [("declared", installation, ("flatpak", "info", flag, "--show-metadata", ref))]
         for scope in ((installation,) if installation == "user" else (installation, "user")):
             vectors.extend((kind, scope, ("flatpak", "override", installation_flag(scope), "--show", *tail))
                            for kind, tail in (("global-overrides", ()), ("app-overrides", (app_id,))))

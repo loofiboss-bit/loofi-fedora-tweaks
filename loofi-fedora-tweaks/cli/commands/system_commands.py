@@ -227,7 +227,7 @@ def handle_temperature(json_output: bool, output_json: Callable, print_fn: Calla
     sensors = temperature_manager_cls.get_all_sensors()
 
     if json_output:
-        data = {
+        data: dict[str, list[dict[str, Any]] | float] = {
             "sensors": [
                 {
                     "label": s.label,
