@@ -204,7 +204,7 @@ class TweaksPage(QWidget, PluginInterface):
         self.profile_result_card.body.addLayout(self.profile_activity_links)
         self.profile_result_card.hide()
         self.scaffold.add_widget(self.profile_result_card)
-        self._settings_view_widgets: list[QWidget] = [intro, self.empty_state, self.profile_result_card]
+        self._settings_view_widgets: list[QWidget] = [intro, self.empty_state]
         self.snapshotProgress.connect(self.set_snapshot_progress)
 
         for tweak in visible_tweaks(profile):
@@ -324,6 +324,15 @@ class TweaksPage(QWidget, PluginInterface):
             self._settings_view_widgets.append(self._native_group)
         from ui.tweak_profile_views import ProfileLibraryView
 
+        self.profile_status = QLabel()
+        self.profile_status.setWordWrap(True)
+        self.profile_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.profile_status.hide()
+        self.scaffold.add_widget(self.profile_status)
+        self.profile_cancel_button = QPushButton(self.tr("Cancel remaining changes"))
+        self.profile_cancel_button.clicked.connect(self.cancelSnapshotRequested.emit)
+        self.profile_cancel_button.hide()
+        self.scaffold.add_widget(self.profile_cancel_button)
         self.profile_views = QStackedWidget()
         self.profile_views.setObjectName("tweakProfileViews")
         self.profile_library_view = ProfileLibraryView(self.profile_views)
@@ -364,8 +373,14 @@ class TweaksPage(QWidget, PluginInterface):
     def showEvent(self, event: Any) -> None:
         super().showEvent(event)
         if self._rows and not self._shown_once:
-            self._shown_once = True
-            QTimer.singleShot(0, self.refreshRequested.emit)
+            QTimer.singleShot(0, self._load_initial_settings)
+
+    def _load_initial_settings(self) -> None:
+        # Navigation can open a profile between showEvent and this timer.
+        if self._shown_once or self._busy or self._active_subview != "settings" or not self.isVisible():
+            return
+        self._shown_once = True
+        self.refreshRequested.emit()
 
     def _label_for(self, tweak_id: str, value: str) -> str:
         return next((self.tr(label) for key, label in self._state_choices[tweak_id] if values_equal(tweak_id, key, value)), value)
@@ -548,6 +563,10 @@ class TweaksPage(QWidget, PluginInterface):
             button.setEnabled(self._cursor_settings_available and not busy)
         if hasattr(self, "profile_views"):
             self.profile_views.setEnabled(not busy)
+        self.profile_cancel_button.setVisible(self._reading and self._active_subview == "profiles")
+        self.profile_cancel_button.setText(self.tr("Cancel check"))
+        if message:
+            self.profile_status.setText(message)
         self.cancel_snapshot_button.setText(self.tr("Cancel check"))
         self.refresh_button.setEnabled(not busy)
         self.cancel_snapshot_button.setVisible(self._reading)
@@ -720,6 +739,7 @@ class TweaksPage(QWidget, PluginInterface):
             row = QHBoxLayout()
             label = QLabel(f"{title} — {status}" + (f": {message}" if message else ""))
             label.setWordWrap(True)
+            label.setTextFormat(Qt.TextFormat.PlainText)
             label.setAccessibleName(self.tr("Profile result for %1").replace("%1", title))
             row.addWidget(label, 1)
             run_id = str(getattr(entry, "run_id", "") or "")
@@ -874,6 +894,10 @@ class TweaksPage(QWidget, PluginInterface):
         for widget in self._settings_view_widgets:
             widget.setVisible(show_settings)
         self.profile_views.setVisible(not show_settings)
+        self.profile_status.setVisible(not show_settings)
+        self.profile_cancel_button.setVisible(not show_settings and self._reading)
+        if show_settings and self._rows and not self._shown_once:
+            QTimer.singleShot(0, self._load_initial_settings)
         if selected == "profiles" and load_profiles and not self._profile_editor_open:
             self.profile_views.setCurrentWidget(self.profile_library_view)
             self.choosePresetRequested.emit()
@@ -909,6 +933,7 @@ class TweaksPage(QWidget, PluginInterface):
         self.set_subview("profiles", load_profiles=False)
 
     def set_profile_notice(self, message: str, *, error: bool = False) -> None:
+        self.profile_status.setText(str(message))
         self.status_label.setText(str(message))
         self.status_label.setProperty("feedbackKind", "error" if error else "info")
         if error and self.profile_editor_view is not None:

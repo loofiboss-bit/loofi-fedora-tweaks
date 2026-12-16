@@ -1,7 +1,29 @@
 # Loofi Fedora Tweaks Architecture
 
-> Active architecture reference, updated for v37.1.0 "Nexus" (Fedora 44 & 45).
+> Active architecture reference, updated for the v38.1.0 "Nexus" candidate (Fedora 44 & 45).
 > Physical GNOME, KDE, and screen-reader qualification remains separately documented as unverified.
+
+## From observation to a verified change
+
+`SystemContextService` collects local observations. Overview and `--cli insights`
+use `InsightsEngine` to derive suggestions. Live metric updates do not trigger
+new Blueprint comparisons. A comparison belongs to the selected reference,
+and a superseded result is discarded. Navigation carries an identifier for the
+owning page to resolve again. Suggestions carry no execution authority.
+
+Smart Start resolves a supported preset. The profile library and preset route
+share `review_profile` and `ProfileSelectionDialog`. `ProfileProgressStore`
+persists only selected user settings and checkpoints progress around each
+action. The execution lease prevents a second window from replacing or
+dismissing the selection mid-run. Each change still passes through
+`OperationController` and its independent verification. A fresh review
+reconciles earlier successes with the retained action runs.
+
+Blueprint keeps its own configuration progress, including source and app
+steps. A settings-only review reloads the reference. App, source and system
+operations retain their separate permission checks. See
+[verified maintenance](docs/VERIFIED_MAINTENANCE.md) and
+[state recovery](docs/STATE_INTEGRITY.md).
 
 ## Product boundary
 

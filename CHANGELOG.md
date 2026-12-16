@@ -1,5 +1,12 @@
 # Changelog
 
+## [38.1.0] - 2026-12-16 - "Nexus"
+
+- Add supported desktop goals to Smart Start and show the evidence behind Overview suggestions.
+- Save unfinished profile selections locally. Request fresh approval for remaining changes after a restart and keep deferred settings available.
+- Connect local insights to active Blueprint comparisons, scoped Flatpak details and specific update records. Preserve uncertainty when observations are incomplete.
+- Add comparison measurements and a Fedora 45 VM release check covering application restart, real guest reboot and verified offline updates. The candidate RPM passed the Fedora 45 KDE Wayland reboot checks.
+
 ## [37.1.1] - 2026-12-12 - "Nexus"
 
 - **COPR Publishing Fix:** Correct the `copr-cli` build option order in the release workflows so the COPR submit step succeeds; 37.1.0 was published on GitHub but its COPR build submission failed, so 37.1.1 is the first Nexus build delivered through COPR (`fedora-44-x86_64` and `fedora-45-x86_64`). No application changes.

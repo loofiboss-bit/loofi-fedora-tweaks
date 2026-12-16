@@ -42,6 +42,12 @@
   </provides>
 
   <releases>
+    <release version="38.1.0" date="2026-12-16" type="stable">
+      <description>
+        <p>Nexus 38.1.0. Choose a desktop goal in Smart Start, review selected settings together and resume unfinished changes after a fresh check.</p>
+        <p>Compare your active Blueprint and inspect the local evidence behind maintenance suggestions.</p>
+      </description>
+    </release>
     <release version="37.1.1" date="2026-12-12" type="stable">
       <description>
         <p>Nexus 37.1.1: patch release fixing COPR publishing (copr-cli build option order) so the Nexus build is delivered through COPR for Fedora 44 and 45; no application changes.</p>

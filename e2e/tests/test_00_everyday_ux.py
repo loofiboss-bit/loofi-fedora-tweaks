@@ -99,3 +99,12 @@ def test_catalog_miss_opens_real_discover_and_returns_to_installed_apps(loofi_ap
     wait_for_node_containing("Discover", role="panel", timeout=30)
     after_packages = subprocess.run(["rpm", "-qa"], capture_output=True, text=True, check=True, timeout=30).stdout.splitlines()
     assert sorted(after_packages) == sorted(before_packages), "native discovery changed installed RPM packages"
+
+
+def test_interrupted_profile_requires_fresh_review_after_app_restart(loofi_app, app_process_registry) -> None:
+    from helpers import current_app_process, restart_app
+    from profile_checkpoint import interrupt_after_verified_change, review_interrupted_profile
+
+    plan_id = interrupt_after_verified_change()
+    restart_app(current_app_process(app_process_registry), app_process_registry)
+    review_interrupted_profile(plan_id, approve=False)

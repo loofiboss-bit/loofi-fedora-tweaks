@@ -78,9 +78,47 @@ class Accessible:
         import pyatspi
         rect = self.element.rect
         assert self.element.is_enabled(), "Accessible control is disabled"
-        assert "showing" in self._source().get("states", ""), "Accessible control is not visible"
+        source = self._source()
+        assert "showing" in source.get("states", ""), "Accessible control is not visible"
         x, y = int(rect["x"] + rect["width"] / 2), int(rect["y"] + rect["height"] / 2)
-        if _wayland_input():
+        role = getattr(source, "tag", "")
+        if _wayland_input() and role == "list_item" and "Search results" in self.selector:
+            # Search initially selects the highest-ranked match, which may be a setting.
+            if "selected" not in source.get("states", "").split(", "):
+                for _ in range(int(source.get("path").split()[-1])):
+                    press_key("down")
+                assert "selected" in self._source().get("states", "").split(", "), "Wrong search result selected"
+            press_key("enter")
+        elif _wayland_input() and role == "table_cell":
+            # Qt Wayland exposes local coordinates. Select the exact sidebar row via AT-SPI.
+            target = pyatspi.Registry.getDesktop(0)
+            for index in source.get("path", "").split():
+                target = target[int(index)]
+            assert target.name == source.get("name")
+            sidebar = target.parent
+            assert sidebar.name == "Navigation destinations"
+            assert sidebar.queryComponent().grabFocus()
+
+            # Start at the nearer edge. Loading a new page can delay key delivery.
+            def focused(row):
+                row.clear_cache_single()
+                return row.getState().contains(pyatspi.STATE_FOCUSED)
+
+            if not focused(target):
+                last = sidebar.childCount - 1
+                index = int(source.get("path").split()[-1])
+                reverse = index >= last - 1
+                press_key("end" if reverse else "home")
+                for position in range(last if reverse else 1, index, -1 if reverse else 1):
+                    row = sidebar[position]
+                    wait_until(lambda: focused(row), timeout=8, message=f"Sidebar did not reach {row.name}")
+                    press_key("up" if reverse else "down")
+                wait_until(lambda: focused(target), timeout=8, message=f"Sidebar did not focus {target.name}")
+            if target.name == "Tweaks":
+                wait_for_node("Show tweak Settings", timeout=30).element.click()
+        elif _wayland_input() and role in {"menu_item", "button", "check_box", "toggle_button", "push_button_menu"}:
+            self.element.click()
+        elif _wayland_input():
             _driver.execute("actions", {"actions": [{
                 "type": "pointer", "id": "loofi-guest-mouse", "parameters": {"pointerType": "mouse"},
                 "actions": [{"type": "pointerMove", "duration": 0, "x": x, "y": y, "origin": "viewport"},
@@ -193,8 +231,15 @@ def select_search(text: str) -> None:
 
 def choose_next_value() -> None:
     combo = wait_for_node("DNF parallel downloads", role="combo box", enabled=True)
-    combo.click()
-    wait_for_node("5 downloads", role="list item").click()
+    if _wayland_input():
+        combo.element.click()
+        wait_for_node("5 downloads", role="list item")
+        # The guest baseline is 3 downloads. Select the second entry in the native popup.
+        for key in ("home", "down", "enter"):
+            press_key(key)
+    else:
+        combo.click()
+        wait_for_node("5 downloads", role="list item").click()
 
 
 def confirm_yes() -> None:
@@ -242,23 +287,31 @@ def authenticate_polkit(*, completed: Callable[[], bool], timeout: float = 60) -
                 return
     # WebDriver logs are not enabled; collected reports are additionally redacted.
     credential = json.loads(Path(os.environ["LOOFI_E2E_CREDENTIALS_PATH"]).read_text())
-    # Protected Qt password widgets require native key events. The upstream
-    # WebDriver fallback returns HTTP 404 after synthesizing successful input.
     import pyatspi
-    field.click()
     if _wayland_input():
-        actions = []
-        for character in credential["password"]:
-            actions.extend(({"type": "keyDown", "value": character}, {"type": "keyUp", "value": character}))
-        _driver.execute("actions", {"actions": [{"type": "key", "id": "loofi-guest-keyboard", "actions": actions}]})
+        # Address only the focused KDE agent field. Synthetic keys depend on
+        # the keyboard layout and would send the credential through WebDriver.
+        agent = next(app for app in pyatspi.Registry.getDesktop(0)
+                     if app.name == "polkit-kde-authentication-agent-1")
+        target = pyatspi.findDescendant(
+            agent, lambda node: node.getRole() == pyatspi.ROLE_PASSWORD_TEXT and node.getState().contains(pyatspi.STATE_FOCUSED)
+        )
+        if target is None or not target.queryEditableText().setTextContents(credential["password"]):
+            raise AssertionError("Could not fill the focused Polkit password field")
+        if target.queryText().characterCount != len(credential["password"]):
+            raise AssertionError("Incomplete Polkit input")
     else:
+        field.click()
         for character in credential["password"]:
             pyatspi.Registry.generateKeyboardEvent(ord(character), None, pyatspi.KEY_SYM)
             time.sleep(0.03)
     selector = ("//application[@name='polkit-kde-authentication-agent-1']//button"
                 "[(@name='OK' or @name='Authenticate') and contains(@states,'showing') and contains(@states,'enabled')]")
     button = _driver.find_element(By.XPATH, selector)
-    Accessible(button, selector).click()
+    if _wayland_input():
+        press_key("enter")
+    else:
+        Accessible(button, selector).click()
 
 
 def activate_control(name: str) -> None:
@@ -289,16 +342,21 @@ def activate_control(name: str) -> None:
 def return_to_loofi_window() -> None:
     """Activate only the suite-owned Loofi frame after an external handoff."""
     import pyatspi
-    frame = wait_for_node("Loofi Fedora Tweaks", role="frame").element.rect
-    x, y = int(frame["x"] + frame["width"] / 2), int(frame["y"] + 5)
     if _wayland_input():
-        _driver.execute("actions", {"actions": [{
-            "type": "pointer", "id": "loofi-guest-mouse", "parameters": {"pointerType": "mouse"},
-            "actions": [{"type": "pointerMove", "duration": 0, "x": x, "y": y, "origin": "viewport"},
-                        {"type": "pointerDown", "button": 0}, {"type": "pointerUp", "button": 0}],
-        }]})
+        # Plasma may keep focus on the desktop after a process restart.
+        frame = wait_for_node("Loofi Fedora Tweaks", role="frame")
+
+        def foreground():
+            return "active" in frame._source().get("states", "").split(", ")
+        time.sleep(1)
+        if not foreground():
+            _driver.execute("actions", {"actions": [{"type": "key", "id": "loofi-guest-keyboard", "actions": [
+                {"type": "keyDown", "value": "\ue00a"}, {"type": "keyDown", "value": "\ue004"},
+                {"type": "keyUp", "value": "\ue004"}, {"type": "keyUp", "value": "\ue00a"}]}]})
+            wait_until(foreground, timeout=10, message="Loofi window did not receive focus.")
     else:
-        pyatspi.Registry.generateMouseEvent(x, y, "b1c")
+        frame = wait_for_node("Loofi Fedora Tweaks", role="frame").element.rect
+        pyatspi.Registry.generateMouseEvent(int(frame["x"] + frame["width"] / 2), int(frame["y"] + 5), "b1c")
     time.sleep(0.5)
 
 
@@ -439,6 +497,8 @@ def restart_app(process, registry):
                                      stdout=log, stderr=subprocess.STDOUT, text=True, close_fds=True, env=env)
     registry.append(restarted)
     wait_for_node("Loofi Fedora Tweaks", role="frame", timeout=90)
+    if _wayland_input():
+        return_to_loofi_window()
     record_application_runtime(restarted)
     return restarted
 
@@ -448,7 +508,10 @@ def open_search_result(query: str, label: str, *, timeout: float = 30) -> None:
     try:
         search = wait_for_node("Global search", role="text", timeout=0.3)
     except AssertionError:
-        click("Search routes, settings, and actions")
+        if _wayland_input():
+            activate_control("Search routes, settings, and actions")
+        else:
+            click("Search routes, settings, and actions")
         search = wait_for_node("Global search", role="text")
     search.element.clear()
     search.element.send_keys(query)

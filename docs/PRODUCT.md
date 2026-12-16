@@ -22,14 +22,13 @@ reviewing a step alone does not complete it. Profile results identify only the
 selected settings that independently succeeded. Backup acknowledgement is a
 separate user task and does not prove a working backup.
 
-The **v37.1.0 Nexus** release (building on `v36.2.0 Blueprint`, `v36.1.0 Blueprint`, `v35.0.0 Everyday`,
-and `v33.0.1 Concord`) promotes **Blueprint** (`My Fedora configuration`) to a first-class
-Everyday sidebar destination (7 primary items), introduces a unified Qt-free `SystemContextService`
-and local deterministic `InsightsEngine` for **Overview** and `--cli insights`, expands Blueprint
-to versioned local lineage, side-by-side diffs, external-change drift attribution, RPM-vs-Flatpak
-conflict detection, and opt-in `loofi.setup/v2`, upgrades Smart Troubleshooting with non-causal
-subsystem correlation and 1-click **System Check & Trends** routing, and ships compiled Swedish
-(`sv.qm`) localization alongside English.
+The **v38.1.0 Nexus candidate** connects three everyday workflows. Smart Start
+suggests goals supported by the current desktop. Blueprint compares a saved
+reference with observed values. Maintenance suggestions explain their local
+evidence and lead to the relevant record or review. Overview and
+`--cli insights` use the same local rules. A profile approval covers only
+the selected personal settings. After interruption the user reviews current
+values again before approving the remaining work.
 
 People can save named selections of installed RPM/Flatpak desktop
 apps and supported user settings, export or preview-import portable JSON (`loofi.setup/v1` or opt-in `v2`),

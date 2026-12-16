@@ -125,6 +125,10 @@ class SystemContextService:
         run_statuses = {str(r.get("status", "")) for r in runs if isinstance(r, Mapping)}
         if run_statuses & {"failed", "verification_failed", "interrupted", "awaiting_reboot", "verifying"}:
             return "finding", freshness
+        if freshness.state != "fresh":
+            return ("stale" if freshness.state == "stale" else "unknown"), freshness
+        if status != "succeeded" or not activity.get("verified"):
+            return "unknown", freshness
         return "verified_success", freshness
 
     def _classify_health(
@@ -142,8 +146,8 @@ class SystemContextService:
             return "partial", freshness
         if status not in {"completed", "ok", "healthy"}:
             return "unknown", freshness
-        if freshness.state == "stale":
-            return "stale", freshness
+        if freshness.state != "fresh":
+            return ("stale" if freshness.state == "stale" else "unknown"), freshness
         findings = health.get("findings", ()) or ()
         if any(isinstance(item, Mapping) and item.get("severity") in {"critical", "warning"} for item in findings):
             return "finding", freshness
@@ -167,7 +171,7 @@ class SystemContextService:
             return "stale", freshness
         if any(isinstance(s, Mapping) and s.get("status") == "available" and int(s.get("count", 0) or 0) > 0 for s in sources):
             return "finding", freshness
-        if all(isinstance(s, Mapping) and s.get("status") in {"up_to_date", "current", "none"} for s in sources):
+        if freshness.state == "fresh" and all(isinstance(s, Mapping) and s.get("status") in {"up_to_date", "current", "none"} for s in sources):
             return "verified_success", freshness
         return "unknown", freshness
 
@@ -196,7 +200,9 @@ class SystemContextService:
         freshness = FreshnessInfo.from_timestamp(drift.get("sampled_at"), now=now, ttl_seconds=self._stale_seconds)
         if str(drift.get("status", "")) == "error":
             return "failed", freshness
-        if int(drift.get("unknown_count", 0) or 0) > 0 and int(drift.get("drifted_count", 0) or 0) == 0:
+        if freshness.state != "fresh":
+            return ("stale" if freshness.state == "stale" else "unknown"), freshness
+        if int(drift.get("unknown_count", 0) or 0) > 0 or int(drift.get("incompatible_count", 0) or 0) > 0:
             return "partial", freshness
         if (
             int(drift.get("drifted_count", 0) or 0) > 0
@@ -204,8 +210,6 @@ class SystemContextService:
             or int(drift.get("conflict_count", 0) or 0) > 0
         ):
             return "finding", freshness
-        if freshness.state == "stale":
-            return "stale", freshness
         if drift.get("reference_id"):
             return "verified_success", freshness
         return "unknown", freshness

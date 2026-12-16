@@ -113,7 +113,8 @@ lint:
 
 # Type check with mypy
 typecheck:
-    if [ -x .venv/bin/mypy ]; then MYPYPATH={{src_root}} .venv/bin/mypy {{src_root}}/ --ignore-missing-imports --no-error-summary; else MYPYPATH={{src_root}} mypy {{src_root}}/ --ignore-missing-imports --no-error-summary; fi
+    # Use a separate interpreter for the same Qt type stubs as CI when needed.
+    checker=mypy; if [ -x .venv/bin/mypy ]; then checker=.venv/bin/mypy; fi; MYPYPATH={{src_root}} "$checker" {{src_root}}/ --ignore-missing-imports --no-error-summary ${LOOFI_TYPE_PYTHON:+--python-executable "$LOOFI_TYPE_PYTHON"}
 
 # Run pre-commit hooks on all files
 pre-commit:

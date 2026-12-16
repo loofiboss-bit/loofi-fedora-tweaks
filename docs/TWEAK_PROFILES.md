@@ -83,6 +83,22 @@ verify application in the active Plasma session; a failure there preserves
 the verified saved setting and stops remaining changes with a clear message.
 Cancellation waits for the current operation and verification to finish.
 
+## Review an unfinished selection
+
+The v38.1.0 candidate saves an approved selection locally before changing
+the first setting. From **Tweaks → Profiles**, choose the plan and select
+**Review unfinished plan…** to read current values again. A previous
+approval cannot be reused.
+
+- **Verified earlier** means Activity confirms the former result. To change it again, start a separate review.
+- **Earlier result unavailable** means the earlier success could not be confirmed from retained history. Check Activity before starting a new change.
+- **Already matches** needs no action. The current value alone cannot establish that Loofi set it.
+- **Ready to change** is eligible for a new approval. Untick it to defer that row.
+- **Cannot verify** and **Unsupported target** are unavailable for this review.
+
+Cancel to keep the selection, or use **Forget plan…** to remove it from the
+active list. See [state integrity](STATE_INTEGRITY.md) for storage details.
+
 ## KDE appearance entries
 
 Profiles can include `kde-cursor-theme`, `kde-cursor-size` and

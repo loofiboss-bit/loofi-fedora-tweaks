@@ -1,6 +1,8 @@
 """One asynchronous, visibility-aware sampler shared by hardware views."""
 from __future__ import annotations
 
+from dataclasses import replace
+
 from PyQt6.QtCore import QEvent, QObject, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QWidget
 
@@ -43,6 +45,10 @@ class DashboardController(QObject):
         self._closed = False
         self._stop_notified = False
         self._generation = 0
+        self._reference_reader = None
+        self._reference_key = None
+        self._reference_epoch = 0
+        self.blueprint_report = None
         self._reset = True
         self._worker = None
         self._pending_fast = False
@@ -58,7 +64,7 @@ class DashboardController(QObject):
 
     @property
     def busy(self) -> bool:
-        return self._worker is not None
+        return self._worker is not None or (self._reference_reader is not None and self._reference_reader.busy)
 
     @property
     def active(self):
@@ -70,6 +76,8 @@ class DashboardController(QObject):
             self._consumers.add(consumer)
         else:
             self._consumers.discard(consumer)
+            if consumer == "overview" and self._reference_reader is not None:
+                self.invalidate_blueprint()
         self._update_activity(was_active)
 
     def set_suspended(self, suspended: bool):
@@ -86,10 +94,12 @@ class DashboardController(QObject):
         if self.active:
             self.fast_timer.start()
             self.slow_timer.start()
-            self.refresh()
+            self._request(True, True)
         else:
             self.fast_timer.stop()
             self.slow_timer.stop()
+            if self._reference_reader is not None and self._reference_reader.busy:
+                self.invalidate_blueprint()
 
     def eventFilter(self, watched, event):
         if isinstance(watched, QWidget) and event.type() == QEvent.Type.Hide:
@@ -99,7 +109,63 @@ class DashboardController(QObject):
         return super().eventFilter(watched, event)
 
     def refresh(self):
+        self.invalidate_blueprint()
         self._request(True, True)
+
+    def invalidate_blueprint(self):
+        """Discard a pending result after explicit refresh or reference selection."""
+        self._reference_epoch += 1
+        self._reference_key = None
+        self.blueprint_report = None
+        if self._reference_reader is not None:
+            self._reference_reader.request_stop()
+
+    def _with_reference(self, snapshot):
+        """Keep expensive user-selected comparisons independent of live metrics."""
+        maintenance = getattr(snapshot, "maintenance", None) or {}
+        request = maintenance.get("blueprint_reference", {})
+        identifier = request.get("id")
+        if not identifier:
+            if self._reference_key is not None:
+                self.invalidate_blueprint()
+            return snapshot
+        key = (identifier, request.get("revision"), self._reference_epoch)
+        if key == self._reference_key:
+            if self.blueprint_report is not None:
+                return replace(snapshot, maintenance={**maintenance, "blueprint_drift": self.blueprint_report.to_context_summary()})
+            return snapshot
+        if "overview" not in self._consumers:
+            return snapshot
+        if self._reference_reader is not None and self._reference_reader.busy:
+            self.invalidate_blueprint()
+            return snapshot
+        from core.tasks.setup_intelligence import inspect_active_reference
+        from ui.operation_worker import OperationControllerQtAdapter
+
+        self._reference_key = key
+        self.blueprint_report = None
+        reader = OperationControllerQtAdapter(parent=self)
+        self._reference_reader = reader
+
+        def received(report):
+            if self.active and "overview" in self._consumers and key == self._reference_key and getattr(report, "reference_id", None) == identifier:
+                self.blueprint_report = report
+                self._request(False, True)
+
+        def failed(message):
+            if self.active and key == self._reference_key:
+                self.failed.emit(message)
+
+        reader.failed.connect(failed)
+        reader.finished.connect(received)
+        reader.stopped.connect(reader.deleteLater)
+        reader.stopped.connect(self._reference_stopped)
+        reader.start(lambda: inspect_active_reference(identifier, lambda: reader.cancel_requested))
+        return snapshot
+
+    def _reference_stopped(self):
+        self._reference_reader = None
+        self._notify_stopped()
 
     def _request(self, fast: bool, slow: bool):
         if not self.active:
@@ -118,6 +184,7 @@ class DashboardController(QObject):
 
     def _received(self, snapshot, generation):
         if self.active and generation == self._generation:
+            snapshot = self._with_reference(snapshot)
             self.latest_snapshot = snapshot
             self.snapshotReady.emit(snapshot)
 
@@ -140,6 +207,7 @@ class DashboardController(QObject):
         """Invalidate results and stop scheduling without blocking the GUI."""
         if not self._closed:
             self._closed = True
+            self.invalidate_blueprint()
             self._generation += 1
         self.fast_timer.stop()
         self.slow_timer.stop()
@@ -156,8 +224,12 @@ class DashboardController(QObject):
 
     def wait_for_stop(self, timeout_ms: int) -> bool:
         """Wait at most the supplied budget; retain live readers on timeout."""
+        from time import monotonic
+        deadline = monotonic() + max(0, timeout_ms) / 1000
         worker = self._worker
-        return worker is None or worker.wait(max(0, int(timeout_ms)))
+        if worker is not None and not worker.wait(max(0, int(timeout_ms))):
+            return False
+        return self._reference_reader is None or self._reference_reader.wait(max(0, int((deadline - monotonic()) * 1000)))
 
     def cleanup(self, timeout_ms: int = 5000) -> bool:
         self.request_stop()

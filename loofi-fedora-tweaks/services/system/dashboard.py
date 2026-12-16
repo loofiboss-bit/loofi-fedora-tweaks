@@ -348,7 +348,8 @@ class DashboardService:
 
         paths = StatePaths.from_environment()
         candidates = (
-            paths.data / "update_overview.json",
+            paths.cache / "update-overview.json",
+            paths.data / "setup_library.json",
             paths.data / "health_timeline_v12.json",
             paths.data / "troubleshooting_sessions.json",
             paths.data / "action_runs.jsonl",
@@ -364,12 +365,41 @@ class DashboardService:
                 sig.append((str(path), -1, -1))
         return tuple(sig) if any_existing else None
 
+    @staticmethod
+    def _app_target(action_id: str, parameters: object) -> dict[str, str]:
+        """Only expose an unambiguous app identity, never the action's raw arguments."""
+        if action_id not in {"update-flatpaks", "remove-installed-flatpak"} or not isinstance(parameters, dict):
+            return {}
+        from services.software.flatpak_maintenance import INSTALLATION_PATTERN
+        from services.software.installed_applications import validate_ref
+
+        refs = parameters.get("refs") if action_id == "update-flatpaks" else [parameters.get("ref")]
+        installation = parameters.get("installation")
+        if (isinstance(installation, str) and INSTALLATION_PATTERN.fullmatch(installation)
+                and isinstance(refs, (list, tuple)) and len(refs) == 1
+                and isinstance(refs[0], str) and validate_ref(refs[0])):
+            return {"installation": installation, "ref": refs[0]}
+        return {}
+
     def _maintenance(self) -> dict[str, dict[str, object]]:
         """Read saved observations only; never run an update or health scan."""
         sig = self._maintenance_stat_signature()
         if sig is not None and sig == self._maintenance_cache_key and self._maintenance_cache_value is not None:
             return self._maintenance_cache_value
         result: dict[str, dict[str, object]] = {}
+        if sig is not None:
+            from core.tasks.setup_configurations import SetupLibrary
+
+            try:
+                reference = SetupLibrary().get_active_reference()
+                if reference:
+                    result["blueprint_reference"] = {
+                        "id": reference,
+                        "revision": tuple((stamp, size) for path, stamp, size in sig
+                                          if Path(path).name in {"action_runs.jsonl", "setup_library.json"}),
+                    }
+            except (OSError, ValueError):
+                result["blueprint_reference"] = {"status": "error"}
         try:
             snapshot = UpdateOverviewService().load()
             sources = tuple({"source": source.source, "status": source.status,
@@ -385,6 +415,10 @@ class DashboardService:
             store = HealthTimelineStore()
             snapshots = store.load_read_only()
             if snapshots:
+                from core.observability.trends import MaintenanceTrendAnalyzer
+
+                if len(snapshots) > 1:
+                    result["trend_summary"] = MaintenanceTrendAnalyzer(snapshots).analyze().to_dict()
                 latest = max(snapshots, key=lambda item: item.timestamp)
                 check = latest.daily_maintenance.get("system_check", {})
                 state = str(check.get("state", "recorded")) if isinstance(check, dict) else "recorded"
@@ -393,6 +427,8 @@ class DashboardService:
                 detail = f"Saved check: {state}; {count} findings"
                 if latest.collection_errors:
                     detail += f"; {len(latest.collection_errors)} sources unavailable"
+                if (latest.collection_errors or getattr(latest, "snapshot_status", "complete") != "complete") and state not in {"failed", "error"}:
+                    state = "partial"
                 result["health"] = {"status": state, "detail": detail, "sampled_at": latest.timestamp,
                                     "findings": tuple(item for item in findings if isinstance(item, dict)) if isinstance(findings, list) else ()}
             else:
@@ -438,7 +474,8 @@ class DashboardService:
                                       "sampled_at": latest_run.completed_at or latest_run.updated_at,
                                       "verified": bool((latest_run.verification_result or {}).get("success", False)),
                                       "runs": tuple({"status": run.state, "action_id": run.action_id, "run_id": run.run_id,
-                                                     "sampled_at": run.completed_at or run.updated_at}
+                                                     "sampled_at": run.completed_at or run.updated_at,
+                                                     **self._app_target(run.action_id, getattr(run, "parameters", {}))}
                                                     for run in runs)}
             else:
                 result["activity"] = {"status": "unchecked", "detail": "No saved changes", "sampled_at": None}

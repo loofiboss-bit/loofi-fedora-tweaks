@@ -65,6 +65,65 @@ class TestGuestNativeInput(unittest.TestCase):
         self.pyatspi.Registry.generateMouseEvent.assert_not_called()
         self.driver.execute.assert_not_called()
 
+    @patch.dict("os.environ", {"XDG_SESSION_TYPE": "wayland", "KWIN_PID": "123"})
+    def test_wayland_dnf_uses_focused_popup(self):
+        with patch.object(self.helpers, "wait_for_node") as find, patch.object(self.helpers, "press_key") as key:
+            self.helpers.choose_next_value()
+        find.return_value.element.click.assert_called_once_with()
+        find.assert_called_with("5 downloads", role="list item")
+        self.assertEqual([call.args[0] for call in key.call_args_list], ["home", "down", "enter"])
+        find.return_value.click.assert_not_called()
+
+    @patch.dict("os.environ", {"XDG_SESSION_TYPE": "wayland", "KWIN_PID": "123"})
+    def test_activity_uses_end_and_waits_for_the_last_row(self):
+        self.pyatspi.STATE_FOCUSED = 12
+        target, tools = Mock(), Mock()
+        target.name, tools.name = "Activity", "Tools"
+        sidebar = target.parent
+        sidebar.name, sidebar.childCount = "Navigation destinations", 9
+        sidebar.__getitem__ = Mock(return_value=tools)
+        target.getState.return_value.contains.side_effect = [False, True]
+        self.pyatspi.Registry.getDesktop.return_value = {7: target}
+        self.node._source.return_value = ET.Element("table_cell", {"path": "7", "name": "Activity", "states": "showing"})
+        with patch.dict(sys.modules, {"pyatspi": self.pyatspi}), patch.object(self.helpers, "press_key") as key:
+            self.node.click()
+        self.assertEqual([call.args[0] for call in key.call_args_list], ["end", "up"])
+        tools.clear_cache_single.assert_called_once()
+
+    @patch.dict("os.environ", {"XDG_SESSION_TYPE": "wayland", "KWIN_PID": "123", "LOOFI_E2E_CREDENTIALS_PATH": "fixture"})
+    def test_wayland_authentication_targets_only_the_focused_agent_field(self):
+        agent, field = Mock(), Mock()
+        agent.name = "polkit-kde-authentication-agent-1"
+        self.pyatspi.Registry.getDesktop.return_value = [Mock(), agent]
+        self.pyatspi.ROLE_PASSWORD_TEXT = 11
+        self.pyatspi.STATE_FOCUSED = 12
+        field.getRole.return_value = 11
+        field.queryText.return_value.characterCount = 4
+        self.pyatspi.findDescendant = lambda app, match: field if app is agent and match(field) else None
+        with patch.dict(sys.modules, {"pyatspi": self.pyatspi}), patch.object(
+            Path, "read_text", return_value='{"password":"test"}'
+        ), patch.object(self.helpers, "press_key") as key:
+            field.getState.return_value.contains.return_value = False
+            with self.assertRaisesRegex(AssertionError, "focused Polkit"):
+                self.helpers.authenticate_polkit(completed=lambda: False)
+            field.queryEditableText.assert_not_called()
+            field.getState.return_value.contains.return_value = True
+            self.helpers.authenticate_polkit(completed=lambda: False)
+        field.queryEditableText.return_value.setTextContents.assert_called_once_with("test")
+        self.driver.execute.assert_not_called()
+        key.assert_called_once_with("enter")
+
+    @patch.dict("os.environ", {"XDG_SESSION_TYPE": "wayland", "KWIN_PID": "123"})
+    def test_search_moves_past_higher_ranked_settings_before_opening_profile(self):
+        self.node.selector = "//list[@name='Search results']//list_item"
+        self.node._source.side_effect = [
+            ET.Element("list_item", {"states": "showing", "path": "16 1 2 2"}),
+            ET.Element("list_item", {"states": "showing, selected", "path": "16 1 2 2"}),
+        ]
+        with patch.dict(sys.modules, {"pyatspi": self.pyatspi}), patch.object(self.helpers, "press_key") as key:
+            self.node.click()
+        self.assertEqual([call.args[0] for call in key.call_args_list], ["down", "down", "enter"])
+
     def test_global_search_clears_prior_text_and_scopes_result_to_dialog(self):
         search = Mock()
         with patch.object(self.helpers, "wait_for_node", return_value=search), patch.object(self.helpers.Accessible, "click"):

@@ -10,13 +10,15 @@ from PyQt6.QtWidgets import QDialog, QDialogButtonBox, QFileDialog, QInputDialog
 
 from core.actions.operation_controller import OperationController
 from core.tasks.tweaks import BY_ID, snapshot
-from core.tasks.tweak_profiles import ProfileExport, ProfileResult, ProfileReview, apply_profile, export_profile, load_profile, review_profile, save_profile
+from core.tasks.profile_progress import ProfileProgress, ProfileProgressStore
+from core.tasks.tweak_profiles import ProfileExport, ProfileResult, ProfileReview, export_profile, load_profile, review_profile, save_profile
 
 
 class ProfileSelectionDialog(QDialog):
     """Scrollable keyboard-accessible selection, with blocked rows visible."""
 
-    def __init__(self, title: str, subtitle: str, rows: list[tuple[str, str, bool]], parent: Any = None, *, accept_label: str = "Apply selected settings") -> None:
+    def __init__(self, title: str, subtitle: str, rows: list[tuple[str, str, bool]], parent: Any = None, *,
+                 accept_label: str = "Apply selected settings", require_selection: bool = False) -> None:
         super().__init__(parent)
         self.setWindowTitle(title)
         self.resize(720, 480)
@@ -41,12 +43,21 @@ class ProfileSelectionDialog(QDialog):
         cancel_button = buttons.button(QDialogButtonBox.StandardButton.Cancel)
         accept_button = buttons.button(QDialogButtonBox.StandardButton.Ok)
         if cancel_button is not None:
+            cancel_button.setText(self.tr('Cancel'))
+            cancel_button.setAccessibleName(cancel_button.text())
             cancel_button.setDefault(True)
             cancel_button.setAutoDefault(False)
         if accept_button is not None:
             accept_button.setText(self.tr(accept_label))
+            accept_button.setAccessibleName(accept_button.text())
             accept_button.setDefault(False)
             accept_button.setAutoDefault(False)
+            if require_selection:
+                accept_button.setEnabled(bool(self.selected_ids()))
+                self.entries.itemChanged.connect(lambda: accept_button.setEnabled(bool(self.selected_ids())))
+        screen = self.screen()
+        if screen and buttons.sizeHint().width() + 2 * layout.contentsMargins().left() > screen.availableGeometry().width():
+            buttons.setOrientation(Qt.Orientation.Vertical)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -151,9 +162,25 @@ class TweakProfilesMixin:
             results: list[Any] = []
             adapter.finished.connect(results.append)
             adapter.failed.connect(lambda message: page.set_profile_notice(str(message), error=True))
-            adapter.stopped.connect(lambda: self._show_tweak_library(page, results[0]) if results else None)
+
+            def read_library() -> tuple[Any, Any]:
+                entries, errors = ProfileLibrary().list_with_errors(page.profile)
+                try:
+                    pending = ProfileProgressStore().pending()
+                except (OSError, ValueError):
+                    pending = ()
+                    errors = (*errors, "Unfinished plans could not be read. The saved file was left untouched.")
+                return (entries, errors), pending
+
+            def show_library() -> None:
+                if results:
+                    library, pending = results[0]
+                    self._show_tweak_library(page, library)
+                    page.profile_library_view.set_pending_plans(pending)
+
+            adapter.stopped.connect(show_library)
             page.set_profile_notice(self.tr("Reading profile library…"))
-            return bool(adapter.start(lambda: ProfileLibrary().list_with_errors(page.profile)))
+            return bool(adapter.start(read_library))
         try:
             profile = profile_for_preset(preset_id, page.profile)
         except ValueError as exc:
@@ -185,11 +212,50 @@ class TweakProfilesMixin:
         page.set_profile_entries(values, **kwargs)
         page.set_profile_notice(self.tr("Choose a profile to review, compare, edit, or add to a configuration."))
 
+    def _review_pending_profile(self: Any, page: Any, plan: ProfileProgress) -> None:
+        if not self._profile_idle(page):
+            return
+        controller = self._profile_controller()
+        adapter = self._new_utility_operation_adapter(phase="review", operation_name=self.tr("Checking unfinished settings"))
+        results: list[ProfileReview] = []
+        adapter.finished.connect(results.append)
+        adapter.failed.connect(lambda message: page.set_busy(False, str(message)))
+        adapter.cancelled.connect(lambda: page.set_busy(False, self.tr("Profile review cancelled.")))
+        adapter.stopped.connect(lambda: self._review_tweak_profile_import(page, results[0], previous=plan) if results else None)
+        page.set_busy(True, self.tr("Checking unfinished settings…"), cancellable=True)
+        if not adapter.start(lambda: plan.review(controller, is_cancelled=lambda: adapter.cancel_requested)):
+            page.set_busy(False, self.tr("Profile review could not start."))
+
+    def _forget_pending_profile(self: Any, page: Any, plan: ProfileProgress) -> None:
+        if not self._profile_idle(page):
+            return
+        answer = QMessageBox.question(page, self.tr("Forget unfinished plan"),
+                                      self.tr("Forget this selection? Current settings and Activity history will stay unchanged."),
+                                      QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        def forget() -> tuple[ProfileProgress, ...]:
+            store = ProfileProgressStore()
+            store.dismiss(plan)
+            return store.pending()
+
+        adapter = self._new_utility_operation_adapter(phase="inspection", operation_name=self.tr("Forgetting unfinished plan"))
+        adapter.finished.connect(page.profile_library_view.set_pending_plans)
+        adapter.failed.connect(lambda message: page.set_profile_notice(str(message), error=True))
+        adapter.start(forget)
+
     def _handle_tweak_profile_action(self: Any, page: Any, action_name: str, entry: Any) -> None:
         """Dispatch a visible profile-library action without hiding the library."""
         from core.tasks.tweak_library import ProfileLibrary
 
         if entry is None:
+            return
+        if action_name == "resume":
+            self._review_pending_profile(page, entry)
+            return
+        if action_name == "dismiss":
+            self._forget_pending_profile(page, entry)
             return
         if action_name == "setup":
             if self.switch_to_route("setup"):
@@ -397,13 +463,38 @@ class TweakProfilesMixin:
 
         return bool(adapter.start(import_and_review))
 
-    def _review_tweak_profile_import(self: Any, page: Any, review: ProfileReview, preset_name: str | None = None) -> None:
+    def _review_tweak_profile_import(self: Any, page: Any, review: ProfileReview, preset_name: str | None = None,
+                                     *, previous: ProfileProgress | None = None) -> None:
         page.set_busy(False, self.tr("Review the profile changes before applying them."))
-        rows = [(entry.id, f"{page.tr(entry.title)}: {entry.before or '?'} → {entry.value} [{page.tr(entry.status)}] {entry.message}", entry.status == "ready") for entry in review.entries]
+        statuses = {
+            "completed": self.tr("Verified earlier"),
+            "unconfirmed": self.tr("Earlier result unavailable"),
+            "ready": self.tr("Ready to change"),
+            "unchanged": self.tr("Already matches"),
+            "invalid": self.tr("Unsupported target"),
+            "unavailable": self.tr("Cannot verify"),
+        }
+        rows = []
+        for entry in review.entries:
+            choices = dict(BY_ID[entry.id].choices) if entry.id in BY_ID else {}
+            before = self.tr(choices.get(entry.before, entry.before)) if entry.before else self.tr("Unknown")
+            target = self.tr(choices.get(entry.value, entry.value))
+            state = statuses.get(entry.status, entry.status)
+            detail = f"{page.tr(entry.title)}: {before} → {target} [{state}]"
+            if entry.message:
+                detail += f" — {self.tr(entry.message)}"
+            rows.append((entry.id, detail, entry.status == "ready"))
         title = self.tr("Review preset: %1").replace("%1", self.tr(preset_name)) if preset_name else self.tr("Review profile: %1").replace("%1", review.name)
-        dialog = ProfileSelectionDialog(title,
-                                        self.tr("Apply only the checked changes. Each setting is verified; remaining changes stop if a value changed or verification fails. Previous values remain in Activity."), rows, page)
+        subtitle = self.tr("Apply only the checked changes. Each setting is verified; remaining changes stop if a value changed or verification fails. Previous values remain in Activity.")
+        if previous is not None:
+            title = self.tr("Review unfinished plan: %1").replace("%1", review.name)
+            subtitle = self.tr("Current values were read again. Only checked changes will be applied. Cancel to keep this plan for later.")
+            if not any(row[2] for row in rows):
+                subtitle = self.tr("No changes are available. Close this review to keep the plan, or forget it in Profiles.")
+        dialog = ProfileSelectionDialog(title, subtitle, rows, page, require_selection=previous is not None)
         if dialog.exec() != QDialog.DialogCode.Accepted:
+            if previous is not None:
+                page.profile_library_view.resume_button.setFocus(Qt.FocusReason.OtherFocusReason)
             return
         selected = dialog.selected_ids()
         if not selected:
@@ -415,12 +506,25 @@ class TweakProfilesMixin:
         adapter = self._new_utility_operation_adapter(phase="change", operation_name=self.tr("Applying reviewed profile"))
         results: list[ProfileResult] = []
         adapter.finished.connect(results.append)
-        adapter.failed.connect(lambda message: page.set_profile_notice(str(message), error=True))
-        adapter.cancelled.connect(lambda: page.set_profile_notice(self.tr("Profile application cancelled before any change started.")))
-        adapter.stopped.connect(lambda: self._finish_tweak_profile(page, results[0], review, tuple(selected)) if results else None)
+        adapter.failed.connect(lambda message: page.set_busy(False, str(message)))
+        adapter.cancelled.connect(lambda: page.set_busy(False, self.tr("Profile application cancelled. Review any unfinished settings.")))
+
+        def finish() -> None:
+            if results:
+                self._finish_tweak_profile(page, results[0], review, tuple(selected))
+
+        adapter.stopped.connect(finish)
         page.set_busy(True, self.tr("Applying reviewed settings…"), cancellable=True)
         page.cancel_snapshot_button.setText(self.tr("Cancel remaining changes"))
-        adapter.start(lambda: apply_profile(review, controller, confirmed=True, selected_ids=selected, is_cancelled=lambda: adapter.cancel_requested))
+        page.profile_cancel_button.setText(self.tr("Cancel remaining changes"))
+        store = ProfileProgressStore()
+
+        def apply() -> ProfileResult:
+            return store.apply(review, controller, confirmed=True, selected_ids=selected, previous=previous,
+                               is_cancelled=lambda: adapter.cancel_requested)
+
+        if not adapter.start(apply):
+            page.set_busy(False, self.tr("Profile application could not start."))
 
     def _finish_tweak_profile(self: Any, page: Any, result: ProfileResult, review: ProfileReview | None = None, selected_ids: tuple[str, ...] | None = None) -> None:
         page.set_busy(False, result.message)
@@ -437,7 +541,13 @@ class TweakProfilesMixin:
             return
         controller = self._profile_controller()
         adapter = self._new_utility_operation_adapter(phase="verification", operation_name=self.tr("Verifying profile settings"))
-        adapter.finished.connect(page.set_states)
+
+        def show_states(data: tuple[Any, Any]) -> None:
+            states, pending = data
+            page.set_states(states)
+            page.profile_library_view.set_pending_plans(pending)
+
+        adapter.finished.connect(show_states)
 
         def invalidate_affected(message: str) -> None:
             for tweak_id in affected:
@@ -447,12 +557,12 @@ class TweakProfilesMixin:
         adapter.cancelled.connect(lambda: invalidate_affected(self.tr("Settings inspection cancelled. Previous values are not current.")))
         page.set_busy(True, self.tr("Checking settings included in the profile…"), cancellable=True)
         started = adapter.start(
-            lambda: snapshot(
+            lambda: (snapshot(
                 page.profile,
                 controller.orchestrator.runtime,
                 tweak_ids=affected,
                 is_cancelled=lambda: adapter.cancel_requested,
-            )
+            ), ProfileProgressStore().pending())
         )
         if not started:
             invalidate_affected(self.tr("Settings inspection could not be started. Refresh to try again."))

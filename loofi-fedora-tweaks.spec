@@ -1,6 +1,6 @@
 Name:           loofi-fedora-tweaks
 Epoch:          1
-Version:        37.1.1
+Version:        38.1.0
 Release:        1%{?dist}
 Summary:        Fedora apps, desktop tweaks, health, and updates utility
 
@@ -116,6 +116,10 @@ appstream-util validate-relax --nonet %{name}.metainfo.xml
 %{_mandir}/man1/%{name}.1*
 
 %changelog
+* Wed Dec 16 2026 Loofi <loofi@example.com> - 38.1.0-1
+- Nexus with Smart Start, reviewed personal settings and interruption recovery.
+- Connect Blueprint comparisons and maintenance suggestions to their supporting evidence.
+
 * Sat Dec 12 2026 Loofi <loofi@example.com> - 37.1.1-1
 - Nexus 37.1.1: patch release fixing COPR publishing (copr-cli build option order); first Nexus build delivered through COPR. No application changes.
 

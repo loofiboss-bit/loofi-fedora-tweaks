@@ -9,6 +9,7 @@ the audited ``install-application`` action and its bounded parameters.
 from __future__ import annotations
 
 import re
+from functools import cached_property
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any, Iterable, Literal, Mapping, Sequence
@@ -74,7 +75,7 @@ class ApplicationRecord:
     def source_label(self) -> str:
         return "Flatpak (Flathub)" if self.source == "flatpak" else "Fedora RPM"
 
-    @property
+    @cached_property
     def search_text(self) -> str:
         return " ".join(
             (self.id, self.name, self.description, self.category, self.source, *self.keywords)
@@ -257,11 +258,11 @@ class ApplicationCatalog:
         context: ApplicationContext | None = None,
         include_installed: bool = True,
     ) -> tuple[tuple[ApplicationRecord, ApplicationEligibility], ...]:
-        normalized = " ".join(str(query or "").casefold().split())
+        tokens = str(query or "").casefold().split()
         category_key = str(category or "").casefold().strip()
         results: list[tuple[ApplicationRecord, ApplicationEligibility]] = []
         for record in self.all(context=context):
-            if normalized and not all(token in record.search_text for token in normalized.split()):
+            if tokens and not all(token in record.search_text for token in tokens):
                 continue
             if category_key and record.category.casefold() != category_key:
                 continue

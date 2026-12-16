@@ -80,6 +80,8 @@ class StateInventory:
                 "last-known-good",
             ),
             ("user_guides", "guides", p.data / "guides.json", "loofi.user-guides", 2, "private", "until cleared by the user", "last-known-good"),
+            ("profile_progress", "guides", p.data / "profile_progress.json", "loofi.profile-progress", 1,
+             "private", "30 unfinished plans; 256 KiB", "last-known-good"),
             ("guide_profile_results", "guides", p.data / "guide_profile_results.json", "loofi.guide-profile-results", 1, "private", "30 results; 64 KiB", "last-known-good"),
             ("setup_library", "setup", p.data / "setup_library.json", "loofi.setup-library", 1, "private", "50 portable setups; 1 MiB", "last-known-good"),
             ("setup_runs", "setup", p.data / "setup_runs.json", "loofi.setup-runs", 1, "private", "30 progress records; 256 KiB", "last-known-good"),

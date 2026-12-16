@@ -163,7 +163,7 @@ def _can_verify_resolution(latest: Any, item: ProblemFingerprint) -> bool:
     if list(getattr(latest, "collection_errors", []) or []):
         return False
     snapshot_status = str(getattr(latest, "snapshot_status", "complete") or "complete")
-    if snapshot_status in {"failed", "unknown"}:
+    if snapshot_status != "complete":
         return False
     latest_cards = _cards_by_id(latest)
     if not latest_cards:

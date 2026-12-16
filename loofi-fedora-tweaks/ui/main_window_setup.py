@@ -21,6 +21,9 @@ class MainWindowSetupMixin:
             lambda setup_id, progress_id, owner=widget: self._continue_setup_after_batch(owner, setup_id, progress_id)
         )
         widget.compareRequested.connect(lambda setup_id, owner=widget: self._compare_setup(owner, setup_id))
+        widget.settingsReviewRequested.connect(
+            lambda setup_id, keys, owner=widget: self._review_reference_settings(owner, setup_id, keys)
+        )
         widget.applyRequested.connect(lambda setup_id, owner=widget: self._apply_setup(owner, setup_id))
         widget.importRequested.connect(lambda document, owner=widget: self._import_setup(owner, document))
         widget.profileReviewRequested.connect(
@@ -101,16 +104,41 @@ class MainWindowSetupMixin:
         from core.tasks.setup_configurations import SetupLibrary, available_flatpak_targets, compare_setup
 
         try:
-            document = SetupLibrary().get(str(setup_id))
+            library = SetupLibrary()
+            document = library.get(str(setup_id))
+            reference = library.get_active_reference() == setup_id
         except (OSError, ValueError) as exc:
             page.set_status(str(exc))
             return False
         adapter = self._new_utility_operation_adapter(phase="inspection", operation_name=self.tr("Comparing configuration"))
+        # Imported installation names require the existing explicit target picker.
+        if reference and not any(app.source == "flatpak" and app.installation not in {"user", "system"}
+                                 for app in document.applications):
+            from core.tasks.setup_intelligence import inspect_active_reference
+            reports: list[Any] = []
+
+            def show_reference() -> None:
+                if not reports or page._selected_setup_id != setup_id:
+                    return
+                if reports[0] is None:
+                    page.set_status(self.tr("This reference is no longer active. Refresh Overview and compare again."))
+                    return
+                page.focus_reference(setup_id, reports[0])
+
+            adapter.finished.connect(reports.append)
+            adapter.failed.connect(page.set_status)
+            adapter.cancelled.connect(lambda: page.set_status(self.tr("Comparison was cancelled. No changes were made.")))
+            adapter.stopped.connect(show_reference)
+            page.set_status(self.tr("Checking current apps and settings…"))
+            return bool(adapter.start(lambda: inspect_active_reference(setup_id, lambda: adapter.cancel_requested)))
+
         controller = self._profile_controller()
 
         def show(result: tuple[Any, ...]) -> None:
             from PyQt6.QtWidgets import QInputDialog
 
+            if page._selected_setup_id != setup_id:
+                return
             inventory, states, _discovery, installations, host_desktop = result
             page.set_inventory(inventory, states)
             targets: dict[str, str] = {}
@@ -450,16 +478,33 @@ class MainWindowSetupMixin:
         elif skipped_steps:
             page.set_status(self.tr("Requested unavailable steps were explicitly skipped. Compare again to verify the computer."))
 
+    def _review_reference_settings(self: Any, page: Any, setup_id: str, keys: tuple[str, ...]) -> bool:
+        """Re-read the selected document, then request a fresh settings-only review."""
+        from core.tasks.setup_configurations import SetupLibrary, SetupProgressStore
+
+        if not self._setup_idle(page):
+            return False
+        try:
+            library = SetupLibrary()
+            if page._selected_setup_id != setup_id or library.get_active_reference() != setup_id:
+                page.set_status(self.tr("This reference is no longer active. Refresh Overview and compare again."))
+                return False
+            document = library.get(setup_id)
+            settings = tuple(pair for pair in document.profile.settings if pair[0] in keys)
+            if not settings or len(settings) != len(keys):
+                return False
+            profile = replace(document.profile, settings=settings)
+            steps = tuple(f"setting:{key}" for key, _value in settings)
+            progress_id = SetupProgressStore().start(setup_id, document.digest, steps)
+        except (OSError, ValueError) as exc:
+            page.set_status(str(exc))
+            return False
+        page.begin_progress(progress_id, setup_id, profile)
+        return bool(self._review_setup_profile(page, progress_id, profile))
+
     def _review_setup_profile(self: Any, page: Any, progress_id: str, profile: Any) -> bool:
         """Freshly review profile values after every requested app is verified."""
         if not self._setup_idle(page):
-            return False
-        from core.tasks.setup_configurations import SetupProgressStore
-        try:
-            for identifier, _value in profile.settings:
-                SetupProgressStore().update(progress_id, f"setting:{identifier}", "running")
-        except (OSError, ValueError) as exc:
-            page.set_status(self.tr("Settings review progress could not be saved; no setting was changed. %1").replace("%1", str(exc)))
             return False
         controller = self._profile_controller()
         adapter = self._new_utility_operation_adapter(phase="review", operation_name=self.tr("Reviewing desktop settings"))
@@ -502,12 +547,12 @@ class MainWindowSetupMixin:
         if not self._setup_idle(page):
             return
         from core.tasks.setup_configurations import SetupProgressStore
-        try:
-            for identifier in selected:
-                SetupProgressStore().update(progress_id, f"setting:{identifier}", "running")
-        except (OSError, ValueError) as exc:
-            page.set_status(self.tr("Settings progress could not be saved, so no setting was changed. %1").replace("%1", str(exc)))
-            return
+        from ui.setup_configurations import setup_setting_status
+
+        def checkpoint(item: ProfileEntryResult) -> None:
+            SetupProgressStore().update(progress_id, f"setting:{item.id}", setup_setting_status(item.status),
+                                        action_run_id=item.run_id)
+
         controller = self._profile_controller()
         adapter = self._new_utility_operation_adapter(phase="change", operation_name=self.tr("Applying reviewed desktop settings"))
         results: list[Any] = []
@@ -521,6 +566,6 @@ class MainWindowSetupMixin:
         )))
         adapter.stopped.connect(lambda: page.finish_profile(results[0]) if results else None)
         page.set_status(self.tr("Applying selected settings one at a time…"))
-        if not adapter.start(lambda: apply_profile(review, controller, confirmed=True, selected_ids=selected,
+        if not adapter.start(lambda: apply_profile(review, controller, confirmed=True, selected_ids=selected, progress=checkpoint,
                                                    is_cancelled=lambda: adapter.cancel_requested)):
             page.set_status(self.tr("Desktop settings could not be started. Compare again before continuing."))

@@ -1,6 +1,7 @@
 # Loofi Fedora Tweaks — Getting Started
 
-> v37.1.0 "Nexus" guide updated 2026-12-11 for Fedora 44 and Fedora 45; physical desktop and screen-reader validation remains separately documented.
+> This guide includes v38.1.0 Nexus features for Fedora 44 and 45.
+> Check your installed version with `loofi-fedora-tweaks --version`.
 
 <!-- Canonical source mirrored byte-for-byte to wiki/Getting-Started.md. -->
 
@@ -21,7 +22,19 @@ launches return to that page. Browsing a page does not modify the host. Loofi
 checks availability before it offers an executable operation, and unknown
 deployment backends remain unavailable.
 
-## 2) Learn the six destinations
+### Try one desktop goal in the candidate
+
+Choose **Overview → Smart Start → Focus → Review settings** if available.
+Compare each proposed value with the one you have now. **Cancel** leaves
+everything as it is. To make changes, tick only the settings you want and
+choose **Apply selected settings**. Loofi checks each one before moving on.
+
+If a change stops halfway, open **Tweaks → Profiles**, choose the unfinished
+plan and select **Review unfinished plan…**. Review the current values again.
+You decide whether to continue. **Forget plan…** removes the reminder and
+keeps changes already made.
+
+## 2) Learn the seven destinations
 
 1. **Overview** — start with CPU, RAM, GPU, and storage, then review recorded
    next steps, update/Health history, guides, and recent changes.
@@ -34,7 +47,9 @@ deployment backends remain unavailable.
    the single action shown in each section.
 5. **Health** — choose the symptom you recognise, inspect findings, and review
    one supported repair, instruction, or native-settings handoff.
-6. **Activity** — inspect recorded changes, verification results, and available
+6. **Blueprint** — compare a saved setup with this computer and review
+   differences in your apps and desktop settings.
+7. **Activity** — inspect recorded changes, verification results, and available
    recovery or reboot follow-up.
 
 Expand **Tools** in the sidebar for System, Storage, Network, Security, and

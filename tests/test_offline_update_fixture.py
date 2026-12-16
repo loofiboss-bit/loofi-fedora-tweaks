@@ -2,6 +2,8 @@
 import copy
 import json
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -82,7 +84,9 @@ class TestIndependentOfflineHistory(unittest.TestCase):
 
     @patch.object(fixture, 'command')
     def test_history_json_shape_and_size_are_bounded(self, command):
-        for output in ('not json', '[]', '{}', '{"items":null}', ' ' * (fixture.HISTORY_MAX_BYTES + 1),
+        command.return_value = json.dumps(self.listing["items"])
+        self.assertEqual(fixture.history_payload(["dnf5", "history", "list", "--json"]), self.listing)
+        for output in ('not json', 'null', '{}', '{"items":null}', ' ' * (fixture.HISTORY_MAX_BYTES + 1),
                        json.dumps({'items': [{'id': index + 1} for index in range(fixture.HISTORY_MAX_ITEMS + 1)]})):
             with self.subTest(length=len(output)):
                 command.return_value = output
@@ -148,6 +152,20 @@ class TestIndependentOfflineHistory(unittest.TestCase):
 
 
 class TestOfflineUpdateFixture(unittest.TestCase):
+    @patch.object(fixture, "command")
+    def test_isolate_signed_repository_and_reject_vendor_fallback(self, command):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            repos = root / "loofi-e2e-repos"
+            dropin = root / "99-loofi-e2e.conf"
+            command.return_value = f"reposdir = {repos},/usr/share/dnf5/repos.d"
+            with patch.object(fixture, "Path", side_effect=lambda path: root / Path(path).name):
+                with self.assertRaisesRegex(RuntimeError, "did not isolate"):
+                    fixture.configure_offline_repo(root / "repo", root / "key.asc")
+            self.assertEqual(dropin.read_text(), f"[main]\nreposdir={repos}\n")
+            self.assertIn("gpgcheck=1\nrepo_gpgcheck=1", (repos / "loofi-offline-fixture.repo").read_text())
+            command.assert_called_once_with(["dnf5", "--dump-main-config"])
+
     @patch.object(fixture.os, 'geteuid', return_value=1000)
     def test_unprivileged_host_is_rejected_before_commands(self, _uid):
         with self.assertRaisesRegex(RuntimeError, 'dedicated root guest'):

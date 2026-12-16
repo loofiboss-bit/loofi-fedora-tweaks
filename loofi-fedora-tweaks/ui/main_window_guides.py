@@ -15,6 +15,24 @@ if TYPE_CHECKING:
 class GuideNavigationMixin:
     """Connect Overview's optional guides to existing shell destinations."""
 
+    def _review_smart_preset(self: Any, preset_id: str) -> bool:
+        """Route one supported goal to the ordinary read-only profile review."""
+        from core.tasks.tweak_presets import profile_for_preset
+
+        try:
+            profile_for_preset(preset_id, self._platform_profile)
+        except ValueError:
+            return False
+        if not self.switch_to_route("tune"):
+            return False
+        entry = self._sidebar_index.get("utility_tune")
+        if entry is None:
+            return False
+        page = self._real_widget_for_entry(entry)
+        if page is None:
+            return False
+        return bool(self._start_tweak_preset(page, preset_id=preset_id))
+
     def _setup_guide_controls(self: Any) -> None:
         frame = self._breadcrumb_frame
         parent = frame if isinstance(frame, QWidget) else None

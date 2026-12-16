@@ -137,6 +137,24 @@ class InsightsEngine:
                 )
             )
 
+            installation, ref = latest.get("installation"), latest.get("ref")
+            if (isinstance(installation, str) and installation and isinstance(ref, str) and ref
+                    and self._freshness(latest.get("sampled_at"), now).state == "fresh"):
+                app_evidence = (
+                    InsightEvidence("action_runs", "Installation", installation),
+                    InsightEvidence("action_runs", "Flatpak", ref),
+                )
+                results.append(SystemInsight(
+                    id="review-flatpak", category="workflow", priority=56, severity="info",
+                    title="Review the affected Flatpak",
+                    why="The last unsuccessful change targeted this specific installation.",
+                    evidence=app_evidence, freshness=self._freshness(latest.get("sampled_at"), now),
+                    benefit="Check the installed app before deciding whether to make another change.",
+                    route="software:apps", button="Open in Apps",
+                    context={"section": "installed-app", "installation": installation, "ref": ref},
+                    dismiss_key=build_dismiss_key("review-flatpak", app_evidence),
+                ))
+
         if activity.get("status") == "error":
             detail = str(activity.get("detail") or "Saved activity is unreadable")
             err_evidence = (InsightEvidence("action_runs", "Store status", detail),)
@@ -293,9 +311,13 @@ class InsightsEngine:
         worsening = trend.get("worsening") or []
         if not recurring and not worsening:
             return []
-        latest_stamp = parse_timestamp(trend.get("latest_snapshot_id"))
+        # TrendSummary stores the snapshot's epoch timestamp as a string.
+        try:
+            latest_stamp = float(trend.get("latest_snapshot_id", ""))
+        except (ValueError, TypeError, OverflowError):
+            return []
         freshness = self._freshness(latest_stamp, now)
-        if freshness.state == "stale":
+        if freshness.state != "fresh":
             return []
         evidence_items: list[InsightEvidence] = []
         if recurring:
@@ -334,7 +356,7 @@ class InsightsEngine:
         if drifted == 0 and missing == 0 and conflicts == 0:
             return []
         freshness = self._freshness(drift.get("sampled_at"), now)
-        if freshness.state == "stale":
+        if freshness.state != "fresh":
             return []
         ref_name = str(drift.get("reference_name") or "reference configuration")
         parts = []
@@ -387,6 +409,7 @@ class InsightsEngine:
         names = ", ".join(f"{s.get('source')} ({s.get('count')})" for s in available)
         latest_stamp = max(parse_timestamp(s.get("sampled_at")) or 0.0 for s in available)
         evidence = (InsightEvidence("updates", "Available packages", names),)
+        source = available[0].get("source") if len(available) == 1 else None
         return [
             SystemInsight(
                 id="updates",
@@ -400,7 +423,7 @@ class InsightsEngine:
                 benefit=f"Applies {total} pending update(s) through reviewed system and Flatpak workflows.",
                 route="maintenance:updates",
                 button="Review updates",
-                context={},
+                context={"update_source": str(source)} if source in ("system", "flatpak", "firmware") else {},
                 dismiss_key=build_dismiss_key("updates", evidence),
             )
         ]

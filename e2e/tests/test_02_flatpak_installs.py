@@ -16,9 +16,14 @@ def inventory() -> dict[str, list[str]]:
     """Read all scoped refs, commits and origins independently of product verification."""
     result = {}
     for installation in INSTALLATIONS:
-        completed = subprocess.run(['flatpak', scope(installation), 'list', '--columns=ref,commit,origin'],
-                                   capture_output=True, text=True, check=True, timeout=30)
-        result[installation] = sorted(completed.stdout.splitlines())
+        # Flatpak list omits the kind from the ref column. Keep apps and runtimes distinct.
+        rows = []
+        for kind in ('app', 'runtime'):
+            completed = subprocess.run(
+                ['flatpak', scope(installation), 'list', '--' + kind, '--columns=ref,active,origin'],
+                capture_output=True, text=True, check=True, timeout=30)
+            rows.extend(f'{kind}/{line}' for line in completed.stdout.splitlines())
+        result[installation] = sorted(rows)
     return result
 
 

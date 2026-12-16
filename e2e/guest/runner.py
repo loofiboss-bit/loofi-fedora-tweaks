@@ -7,6 +7,7 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 import pwd
 import shutil
 import subprocess
@@ -262,7 +263,12 @@ def _run_tests(phase: str = "normal") -> int:
         subprocess.run(["/usr/bin/python3", str(WORK / "e2e/tests/offline_update_fixture.py"), "prepare"],
                        timeout=600, check=True)
     subprocess.run(["chcon", "-R", "-t", "virt_qemu_ga_log_t", str(WORK)], timeout=30, check=True)
-    summary = {"exit_code": final_code, "pytest_exit_code": result.returncode,
+    with (WORK / "build.rpm").open("rb") as stream:
+        rpm_digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    summary = {"phase": phase, "desktop": session.get("XDG_SESSION_TYPE"), "rpm_sha256": rpm_digest,
+               "fedora_release": platform.freedesktop_os_release().get("VERSION_ID"),
+               "boot_id": Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+               "exit_code": final_code, "pytest_exit_code": result.returncode,
                "setup_fixture_exit_code": setup_code, "status": "passed" if final_code == 0 else "failed"}
     (WORK / "result.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(f"Desktop pytest exit {result.returncode}; native setup exit {setup_code}; overall exit {final_code}; see {log_path} and {junit}.")
@@ -291,8 +297,15 @@ def main() -> int:
         return _run_install(Path(args.install[0]), Path(args.install[1]), Path(args.install[2]))
     if args.activate_offline:
         with (WORK / "offline-activation.log").open("a") as log:
-            subprocess.Popen(["/usr/bin/python3", str(WORK / "e2e/tests/offline_update_fixture.py"), "activate"],
-                             stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+            # DNF5 asks for a separate reboot confirmation even after Action
+            # Center approval. EOF declines it with exit code zero on Fedora 45.
+            process = subprocess.Popen(
+                ["/usr/bin/python3", str(WORK / "e2e/tests/offline_update_fixture.py"), "activate"],
+                stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+            )
+            assert process.stdin is not None
+            with process.stdin:
+                process.stdin.write(b"y\n")
         return 0
     if args.run:
         return _run_tests(args.phase)

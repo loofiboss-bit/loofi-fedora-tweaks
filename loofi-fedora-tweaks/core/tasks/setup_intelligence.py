@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass
-from typing import Any, Iterable, Literal, Mapping, Sequence
+from typing import Any, Callable, Iterable, Literal, Mapping, Sequence
 
 from core.tasks.setup_configurations import SetupApplication, SetupDocument, compare_setup
 from core.tasks.tweak_history import restoration_for
@@ -262,6 +262,50 @@ def compare_setups(
         desktop_mismatch=(left.profile.desktop != right.profile.desktop),
         items=tuple(items),
     )
+
+
+def inspect_drift(
+    identifier: str,
+    document: SetupDocument,
+    *,
+    cancelled: Callable[[], bool] = lambda: False,
+) -> SetupDriftReport:
+    """Read only the selected reference, without opening a mutating action controller."""
+    from core.actions.catalog import SystemActionRuntime
+    from core.actions.stores import ActionRunStore
+    from core.executor.command_facade import CommandFacade
+    from core.tasks.tweaks import _profile_desktop, snapshot, visible_tweaks
+    from services.software.installed_applications import InstalledApplicationService
+    from services.system.system import SystemManager
+
+    if document.digest != identifier:
+        raise ValueError("The selected configuration changed.")
+    profile = SystemManager.get_platform_profile()
+    desktop = _profile_desktop(profile)
+    inventory = InstalledApplicationService().snapshot(cancelled=cancelled) if document.applications else InstalledInventory()
+    states: tuple[TweakState, ...] = ()
+    if document.profile.settings and document.profile.desktop == desktop and not cancelled():
+        allowed = {tweak.id for tweak in visible_tweaks(profile) if not tweak.system_wide and not tweak.privileged}
+        requested = tuple(key for key, _value in document.profile.settings if key in allowed)
+        if requested:
+            states = snapshot(profile, SystemActionRuntime(CommandFacade()), tweak_ids=requested, is_cancelled=cancelled)
+    try:
+        runs = ActionRunStore().list_read_only(limit=100, strict=True) if states and not cancelled() else ()
+    except (OSError, ValueError):
+        # A partial history cannot establish who last changed a setting.
+        runs = ()
+    return evaluate_drift(identifier, document, inventory, states, desktop=desktop, action_runs=runs)
+
+
+def inspect_active_reference(identifier: str, cancelled: Callable[[], bool]) -> SetupDriftReport | None:
+    """Reject stale results even if the user switches references during a scan."""
+    from core.tasks.setup_configurations import SetupLibrary
+
+    library = SetupLibrary()
+    if not identifier or cancelled() or identifier != library.get_active_reference():
+        return None
+    report = inspect_drift(identifier, library.get(identifier), cancelled=cancelled)
+    return report if not cancelled() and identifier == library.get_active_reference() else None
 
 
 def evaluate_drift(

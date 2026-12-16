@@ -88,6 +88,9 @@ def execute(uri: str, name: str, user: str, password: str, args: list[str], time
             send("\x1d")
             process.wait(timeout=5)
         except (OSError, subprocess.TimeoutExpired):
-            process.terminate()
+            # During reboot virsh can remain attached to a silent console.
+            # Reap only our local client and preserve the original error for retry.
+            process.kill()
             process.wait(timeout=5)
-        os.close(master)
+        finally:
+            os.close(master)

@@ -15,6 +15,7 @@ from helpers import (
     click,
     confirm_yes,
     current_app_process,
+    open_search_result,
     select_search,
     wait_for_setting_feedback,
     wait_for_node,
@@ -190,10 +191,7 @@ def test_device_troubleshooting_profiles_are_reachable_from_health_and_search(lo
     for _query, symptom, _check_label in profiles:
         wait_for_node(symptom, role="panel")
     for query, symptom, check_label in profiles:
-        click("Search routes, settings, and actions")
-        search = wait_for_node("Global search", role="text")
-        search.element.send_keys(query)
-        wait_for_node_containing(symptom, role="list item").click()
+        open_search_result(query, symptom)
         selected = wait_for_node(symptom, role="panel")
         assert "Selected symptom" in selected.description
         wait_for_node_containing(check_label, role="label")

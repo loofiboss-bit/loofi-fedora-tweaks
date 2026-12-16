@@ -20,8 +20,11 @@ class NextStepContext:
     session_id: str = ""
     subview: str = ""
     setup_id: str = ""
+    section: str = ""
+    installation: str = ""
+    ref: str = ""
 
-    def to_dict(self) -> dict[str, str]:
+    def to_dict(self) -> dict[str, Any]:
         values = (
             ("run_id", self.run_id),
             ("update_source", self.update_source),
@@ -29,8 +32,13 @@ class NextStepContext:
             ("session_id", self.session_id),
             ("subview", self.subview),
             ("setup_id", self.setup_id),
+            ("section", self.section),
+            ("installation", self.installation),
         )
-        return {key: value for key, value in values if value}
+        result: dict[str, Any] = {key: value for key, value in values if value}
+        if self.ref:
+            result["refs"] = [self.ref]
+        return result
 
 
 @dataclass(frozen=True)
@@ -46,6 +54,7 @@ class NextStep:
     benefit: str = ""
     evidence: tuple[tuple[str, str], ...] = ()
     category: str = "workflow"
+    sources: tuple[str, ...] = ()
 
 
 def _timestamp(value: object) -> float | None:
@@ -69,6 +78,9 @@ def insight_to_next_step(insight: SystemInsight) -> NextStep:
             session_id=ctx_map.get("session_id", ""),
             subview=ctx_map.get("subview", ""),
             setup_id=ctx_map.get("setup_id", ""),
+            section=ctx_map.get("section", ""),
+            installation=ctx_map.get("installation", ""),
+            ref=ctx_map.get("ref", ""),
         )
     return NextStep(
         id=insight.id,
@@ -82,6 +94,7 @@ def insight_to_next_step(insight: SystemInsight) -> NextStep:
         benefit=insight.benefit,
         evidence=tuple((e.label, e.value) for e in insight.evidence),
         category=insight.category,
+        sources=tuple(dict.fromkeys(e.source for e in insight.evidence)),
     )
 
 
@@ -98,9 +111,9 @@ def all_insights(
     ctx = SystemContextService().build(
         maintenance=maintenance,
         metrics=metrics,
-        trend_summary=trend_summary or {},
+        trend_summary=trend_summary if trend_summary is not None else maintenance.get("trend_summary", {}),
         restart_advice=restart_advice or {},
-        blueprint_drift=blueprint_drift or {},
+        blueprint_drift=blueprint_drift if blueprint_drift is not None else maintenance.get("blueprint_drift", {}),
         now=now,
     )
     return InsightsEngine().evaluate(ctx)
