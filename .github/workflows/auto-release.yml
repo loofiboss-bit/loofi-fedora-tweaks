@@ -693,16 +693,16 @@ jobs:
         run: bash scripts/build_srpm.sh
 
       - name: Configure copr-cli
+        env:
+          COPR_LOGIN: ${{ secrets.COPR_LOGIN }}
+          COPR_USERNAME: ${{ secrets.COPR_USERNAME }}
+          COPR_TOKEN: ${{ secrets.COPR_TOKEN }}
         run: |
+          set -eu
+          umask 077
           mkdir -p ~/.config
-          cat > ~/.config/copr <<EOF
-          [copr-cli]
-          copr_url = https://copr.fedorainfracloud.org
-          login = ${{ secrets.COPR_LOGIN }}
-          username = ${{ secrets.COPR_USERNAME }}
-          token = ${{ secrets.COPR_TOKEN }}
-          EOF
-          chmod 600 ~/.config/copr
+          printf '%s\n' '[copr-cli]' 'copr_url = https://copr.fedorainfracloud.org' \
+            "login = ${COPR_LOGIN:?}" "username = ${COPR_USERNAME:?}" "token = ${COPR_TOKEN:?}" > ~/.config/copr
 
       - name: Validate exact COPR chroot
         run: |
@@ -724,15 +724,6 @@ jobs:
           done
           echo "Verified exact COPR chroots: ${COPR_CHROOT}, ${COPR_EXTRA_CHROOT}"
 
-      - name: Test COPR auth
-        run: |
-          if WHO=$(copr-cli whoami 2>&1); then
-            echo "::notice::COPR auth OK: logged in as ${WHO}"
-          else
-            echo "::error::COPR auth failed: ${WHO}. Check COPR_LOGIN, COPR_TOKEN, COPR_USERNAME secrets."
-            exit 1
-          fi
-
       - name: Submit build to COPR
         id: copr_build
         run: |
@@ -745,17 +736,8 @@ jobs:
           fi
           echo "Submitting ${SRPM} (v${VER}) to COPR project ${COPR_OWNER}/${COPR_PROJECT}"
           echo "Target chroots: ${COPR_CHROOT}, ${COPR_EXTRA_CHROOT}"
-          COPR_OUT=$(copr-cli build --chroot "${COPR_CHROOT}" --chroot "${COPR_EXTRA_CHROOT}" "${COPR_OWNER}/${COPR_PROJECT}" "${SRPM}" 2>&1)
-          echo "${COPR_OUT}"
-
-          BUILD_ID=$(printf '%s\n' "$COPR_OUT" | sed -nE 's/.*Created builds?:[[:space:]]*([0-9]+).*/\1/p' | tail -1)
-          if [ -z "$BUILD_ID" ]; then
-            BUILD_ID=$(printf '%s\n' "$COPR_OUT" | sed -nE 's#.*[/]build/([0-9]+)/?.*#\1#p' | tail -1)
-          fi
-          if [ -z "$BUILD_ID" ]; then
-            echo "::error::COPR build completed but its build ID could not be parsed"
-            exit 1
-          fi
+          BUILD_ID=$(python3 scripts/copr_submit.py --chroot "${COPR_CHROOT}" --chroot "${COPR_EXTRA_CHROOT}" --srpm "$SRPM")
+          echo "Submitted COPR build $BUILD_ID"
 
           BUILD_RESULTS_URL="https://download.copr.fedorainfracloud.org/results/${COPR_OWNER}/${COPR_PROJECT}/${COPR_CHROOT}"
           BUILD_ARTIFACT_URL="${BUILD_RESULTS_URL}/${BUILD_ID}-${COPR_PACKAGE}"
