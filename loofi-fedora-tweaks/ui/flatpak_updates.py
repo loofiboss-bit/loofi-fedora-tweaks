@@ -67,6 +67,10 @@ class FlatpakUpdatesCard(Card):
     def busy(self):
         return self._adapter.busy
 
+    @property
+    def scoped(self) -> bool:
+        return bool(self._installation or self._refs)
+
     def preselect(self, installation=None, refs=()):
         """Carry identity without querying or executing anything."""
         self._generation += 1

@@ -815,6 +815,11 @@ def _install_stubs():
     tab_utils_mod.configure_top_tabs = lambda *a, **kw: None
     sys.modules["ui.tab_utils"] = tab_utils_mod
 
+    # Profile dialogs have a separate controller and real-Qt tests.
+    profiles = types.ModuleType("ui.tweak_profiles")
+    profiles.TweakProfilesMixin = type("TweakProfilesMixin", (), {})
+    sys.modules["ui.tweak_profiles"] = profiles
+
     # -- ui.lazy_widget --
     lazy_mod = types.ModuleType("ui.lazy_widget")
 
@@ -1228,6 +1233,8 @@ _MODULE_KEYS = [
     "ui.base_tab",
     "ui.tab_utils",
     "ui.layout_primitives",
+    "ui.tweak_profiles",
+    "ui.main_window_utility",
     "ui.lazy_widget",
     "ui.navigation",
     "ui.doctor",

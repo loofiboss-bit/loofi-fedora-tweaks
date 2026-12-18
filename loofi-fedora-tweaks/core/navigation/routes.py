@@ -34,7 +34,7 @@ _SHELL_ROUTES: tuple[ShellRoute, ...] = (
     ShellRoute(
         "tune",
         "Tweaks",
-        "settings",
+        "tweaks",
         "utility:tune",
         "Search and change Fedora and desktop settings, with undo.",
     ),
@@ -62,7 +62,7 @@ _SHELL_ROUTES: tuple[ShellRoute, ...] = (
     ShellRoute(
         "setup",
         "Blueprint",
-        "settings",
+        "blueprint",
         "setup",
         "Save, compare, detect drift, and selectively restore your Fedora configuration.",
     ),

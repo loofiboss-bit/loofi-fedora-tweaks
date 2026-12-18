@@ -42,6 +42,12 @@
   </provides>
 
   <releases>
+    <release version="39.1.0" date="2026-12-18" type="stable">
+      <description>
+        <p>Harmony puts live hardware readings and suggested next steps together. Search for a task in everyday language and check the result of a personal change in place.</p>
+        <p>Save a Blueprint variant for another computer, compare its revisions and review changes before applying them.</p>
+      </description>
+    </release>
     <release version="38.1.0" date="2026-12-16" type="stable">
       <description>
         <p>Nexus 38.1.0. Choose a desktop goal in Smart Start, review selected settings together and resume unfinished changes after a fresh check.</p>

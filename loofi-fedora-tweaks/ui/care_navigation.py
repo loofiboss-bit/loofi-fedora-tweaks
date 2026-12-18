@@ -70,7 +70,7 @@ class CareNavigationMixin:
             if route_id == "maintenance:updates" and source in {"system", "flatpak", "firmware"}:
                 self._open_update_source_context(source, run_id)
                 return
-            if route_id == "health" and symptom == "storage_full":
+            if route_id == "health" and symptom in {"storage_full", "system_slow", "battery_problem"}:
                 if self.switch_to_route("health"):
                     entry = self._sidebar_index.get("utility_fix")
                     if entry is not None:

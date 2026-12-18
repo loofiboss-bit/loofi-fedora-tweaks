@@ -67,10 +67,14 @@ def handle_setup(
             elif action == "compare":
                 payload = _compare(identifier, saved_document)
             elif action == "history":
+                from dataclasses import asdict
                 chain = library.history(identifier)
+                revisions = library.revisions()
+                variants = {row.variant_id for row in revisions if identifier in (row.original_id, row.setup_id)}
                 payload = {
                     "schema": "loofi.setup-history/v1",
                     "setup_id": identifier,
+                    "revisions": [asdict(row) for row in revisions if row.variant_id in variants],
                     "versions": [
                         {"id": cid, "name": doc.name, "metadata": meta.to_dict()}
                         for cid, doc, meta in chain
@@ -117,6 +121,8 @@ def handle_setup(
             if entry["category"] != "matching":
                 print_fn(f"- [{entry['category']}] {entry['kind']} {entry['title']}: {entry['message']}")
     elif action == "history":
+        for revision in payload["revisions"]:
+            print_fn(f"- {revision['variant_id']} #{revision['number']} [{revision['setup_id']}] {revision['created_at']}")
         for entry in payload["versions"]:
             meta = entry["metadata"]
             print_fn(f"- {entry['name']} [{entry['id']}] ({meta['snapshot_kind']}, Fedora {meta['fedora_version'] or 'unknown'})")

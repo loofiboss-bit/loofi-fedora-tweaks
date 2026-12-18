@@ -33,7 +33,7 @@ class SetupUiTests(unittest.TestCase):
         cls.app = QApplication.instance() or QApplication([])
 
     def make_page(self):
-        with patch("ui.setup_configurations.SetupLibrary.list", return_value=()), \
+        with patch("ui.setup_configurations.SetupLibrary.snapshot", return_value=((), (), "")), \
                 patch("ui.setup_configurations.SetupProgressStore.list", return_value=()):
             return SetupConfigurationsPage()
 
@@ -50,7 +50,7 @@ class SetupUiTests(unittest.TestCase):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         scroll.setWidget(page)
-        scroll.resize(700, 650)
+        scroll.resize(700, 420)  # Force scrolling even with contextual actions hidden.
         scroll.show()
         self.app.processEvents()
 
@@ -155,7 +155,7 @@ class SetupUiTests(unittest.TestCase):
             def _setup_scan(self, _document, _adapter, _controller, *, discover_apps):
                 return ("scan-result", discover_apps)
 
-            def _prepare_setup_reviews(self, _page, _setup_id, _document, scan, *, continuation_progress_id=""):
+            def _prepare_setup_reviews(self, _page, _setup_id, _document, scan, *, continuation_progress_id="", review_binding=""):
                 self.prepared_after_release.append((scan, self._utility_operation_adapter, continuation_progress_id))
 
         profile = TweakProfile("Work", "kde", ())
@@ -165,7 +165,8 @@ class SetupUiTests(unittest.TestCase):
         loop = QEventLoop()
         adapter_holder = []
 
-        with patch("core.tasks.setup_configurations.SetupLibrary.get", return_value=document):
+        with patch("core.tasks.setup_configurations.SetupLibrary.get", return_value=document), \
+                patch("core.tasks.setup_configurations.SetupLibrary.review_binding", return_value=""):
             self.assertTrue(harness._apply_setup(page, document.digest, continuation_progress_id="resume-id"))
             adapter_holder.append(harness._utility_operation_adapter)
             adapter_holder[0].stopped.connect(loop.quit)

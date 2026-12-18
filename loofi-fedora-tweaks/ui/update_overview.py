@@ -7,6 +7,8 @@ from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QVBoxLayout, QWid
 
 from services.software.update_overview import (
     OverviewCancelled,
+    SOURCES,
+    UpdateSourceResult,
     Source,
     UpdateOverviewService,
     UpdateOverviewSnapshot,
@@ -108,13 +110,15 @@ class UpdateOverviewWidget(QWidget):
             checked.setWordWrap(True)
             details = DetailsDisclosure(summary=self.tr("Show update details: %1").replace("%1", title))
             layout.addWidget(banner)
-            layout.addWidget(checked)
-            layout.addWidget(details)
+            status_row = QHBoxLayout()
+            status_row.addWidget(checked, 1)
             retry = SecondaryButton(self.tr("Retry %1").replace("%1", title))
             retry.setAccessibleName(self.tr("Retry %1 update check").replace("%1", title))
             retry.clicked.connect(lambda _checked=False, source=source: self.check(source))
             retry.setEnabled(False)
-            layout.addWidget(retry)
+            status_row.addWidget(retry)
+            layout.addLayout(status_row)
+            layout.addWidget(details)
             self.retry_buttons[source] = retry
             self.rows[source] = (banner, checked, details)
         self.set_snapshot(self.service.load())
@@ -205,22 +209,29 @@ class UpdateOverviewWidget(QWidget):
             "fedora_release_unknown": (self.tr("Fedora release is outside the verified policy"), "warning"),
             "error": (self.tr("Could not check for updates"), "warning"),
         }
-        for result in snapshot.sources:
-            if result.source not in self.rows:
-                continue
+        results = {result.source: result for result in snapshot.sources}
+        for source in SOURCES:
+            result = results.get(source, UpdateSourceResult(source))
             banner, checked, details = self.rows[result.source]
             text, kind = states.get(result.status, states["error"])
             if result.error_code in states:
                 text, kind = states[result.error_code]
-            if result.stale and result.checked_at:
+            if result.stale and (result.checked_at or result.status in {"available", "up_to_date"}):
                 text = self.tr("Out of date: %1").replace("%1", text)
                 kind = "warning"
             banner.set_result(kind, {"system": self.tr("System"), "flatpak": self.tr("Flatpak"), "firmware": self.tr("Firmware")}[result.source], text)
             banner.setProperty("sourceStatus", result.status)
             banner.setProperty("sourceStale", result.stale)
-            checked.setText(self.tr("Last checked: %1 · Updates: %2").replace("%1", result.checked_at or self.tr("Never")).replace("%2", str(len(result.items)) if result.status in {"available", "up_to_date"} else self.tr("Unknown")))
-            restart = self.tr("Required") if result.reboot_required is True else self.tr("Not required") if result.reboot_required is False else self.tr("Determined when the plan is reviewed")
+            current = result.status in {"available", "up_to_date"} and not result.stale
+            count = str(len(result.items)) if current else self.tr("Unknown")
+            restart = self.tr("Unknown")
+            if current and result.reboot_required is not None:
+                restart = self.tr("Required") if result.reboot_required else self.tr("Not required")
+            checked.setText(self.tr("Last checked: %1 · Updates: %2 · Restart: %3")
+                            .replace("%1", result.checked_at or self.tr("Never")).replace("%2", count).replace("%3", restart))
             lines = [self.tr("Restart: %1").replace("%1", restart)]
+            if not current and result.items:
+                lines.append(self.tr("Previous results only. Check again before reviewing updates."))
             for item in result.items:
                 versions = " → ".join(value for value in (item.old_version, item.version) if value)
                 lines.append(f"{item.name}  {versions}".strip())
@@ -233,7 +244,11 @@ class UpdateOverviewWidget(QWidget):
 
     def _show_check_feedback(self) -> None:
         storage_warning = self.snapshot.storage_status != "ok"
-        source_warning = any(item.status == "error" for item in self.snapshot.sources)
+        current = {item.source: item for item in self.snapshot.sources
+                   if item.source in SOURCES and not item.stale and item.status in {"available", "up_to_date"}}
+        summary = self.tr("%1 updates across %2 of %3 current sources.").replace(
+            "%1", str(sum(len(item.items) for item in current.values()))
+        ).replace("%2", str(len(current))).replace("%3", str(len(SOURCES)))
         if self._check_state in {"cancelling", "cancelled"}:
             message = self.tr("Completed source results remain visible. Check again to refresh the remaining sources.")
             if storage_warning:
@@ -248,7 +263,11 @@ class UpdateOverviewWidget(QWidget):
             self.feedback.set_result("warning", self.tr("Could not finish the check"), self.tr("Saved results may be out of date. Check again when the source is available."))
         elif storage_warning:
             self.feedback.set_result("warning", self.tr("Some results need attention"), self.tr("Results could not be saved. Existing saved data was preserved; run a new check when storage is available."))
-        elif source_warning:
-            self.feedback.set_result("warning", self.tr("Some results need attention"), self.tr("Choose an update source below. Action Center prepares, runs, and verifies it here."))
+        elif all(item.status == "unchecked" for item in self.snapshot.sources):
+            self.feedback.set_result("info", self.tr("Update overview"), self.tr("Check for updates to see what is available."))
+        elif len(current) < len(SOURCES):
+            message = (summary + " ") if current else ""
+            self.feedback.set_result("warning", self.tr("Some results need attention"),
+                                     message + self.tr("Retry unchecked or outdated sources for a complete result."))
         else:
-            self.feedback.set_result("info", self.tr("Update overview"), self.tr("Choose an update source below. Action Center prepares, runs, and verifies it here."))
+            self.feedback.set_result("info", self.tr("Update overview"), summary + " " + self.tr("Review a source before applying changes."))

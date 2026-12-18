@@ -1,5 +1,16 @@
 # Roadmap
 
+## v39.1.0 Harmony — released 2026-12-18
+
+Fedora 45 and Plasma 6 are the primary target. English is the primary language.
+The [release notes](docs/releases/RELEASE-NOTES-v39.1.0.md) record verification and limitations.
+
+1. Keep Overview compact with shared measurements and explanations on demand.
+2. Connect natural search to settings, profiles and evidence. Keep personal changes direct and independently verified.
+3. Preserve the Blueprint reference while adapting a local variant and recording chronological revisions.
+4. Distinguish partial update results and scoped installations. Follow recorded actions to their outcomes.
+5. Use the [risk-based release checklist](docs/RELEASE_CHECKLIST.md). Earlier VM requirements describe their respective releases only.
+
 ## v38.1.0 Nexus
 
 The [release notes](docs/releases/RELEASE-NOTES-v38.1.0.md) track release requirements.

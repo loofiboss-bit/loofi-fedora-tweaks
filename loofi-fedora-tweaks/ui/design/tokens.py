@@ -12,6 +12,7 @@ class TypographyRoles:
     page_title_scale: float = 1.6
     section_title_scale: float = 1.15
     body_scale: float = 1.0
+    metric_scale: float = 1.45
     supporting_scale: float = 0.95
     page_title_weight: int = 650
     section_title_weight: int = 600

@@ -50,6 +50,7 @@ class SemanticPalette:
     surface_raised: str
     text: str
     text_muted: str
+    surface_outline: str
     border: str
     hover: str
     selected: str
@@ -99,6 +100,7 @@ _DARK = SemanticPalette(
     surface_raised="#283145",
     text="#f2f5fc",
     text_muted="#b0bdd2",
+    surface_outline="#374054",
     border="#62728d",
     hover="#283145",
     selected="#30304f",
@@ -124,6 +126,7 @@ _LIGHT = SemanticPalette(
     surface_raised="#e9edf7",
     text="#182034",
     text_muted="#556178",
+    surface_outline="#d7deec",
     border="#7b89a0",
     hover="#e9edf7",
     selected="#e6e2ff",
@@ -149,6 +152,7 @@ _HIGH_CONTRAST = SemanticPalette(
     surface_raised="#101010",
     text="#ffffff",
     text_muted="#ffffff",
+    surface_outline="#ffffff",
     border="#ffffff",
     hover="#262626",
     selected="#001a80",

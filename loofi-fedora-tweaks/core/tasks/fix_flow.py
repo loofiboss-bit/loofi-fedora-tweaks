@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Literal, Mapping, Sequence
+from typing import TYPE_CHECKING, Any, Literal, Mapping, Sequence
 
-from core.troubleshooting.profiles import TroubleshootingProfile, require_profile
+if TYPE_CHECKING:
+    from core.troubleshooting.profiles import TroubleshootingProfile
 
 
 FixPhase = Literal["choose_symptom", "collecting", "findings", "repair", "recovery"]
@@ -23,6 +24,7 @@ class FixSymptom:
     keywords: tuple[str, ...] = ()
 
     def profile(self) -> TroubleshootingProfile:
+        from core.troubleshooting.profiles import require_profile
         return require_profile(self.profile_id)
 
     def to_dict(self) -> dict[str, Any]:

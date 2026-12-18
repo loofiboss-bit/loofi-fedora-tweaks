@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 import time
+from threading import Lock
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
@@ -17,6 +18,7 @@ from typing import Callable
 from core.actions.stores import ActionRunStore
 from core.observability.timeline import HealthTimelineStore
 from services.hardware.temperature import TemperatureManager
+from services.hardware.battery_readings import battery_percentages
 from services.software.update_overview import UpdateOverviewService
 from services.system.system import SystemManager
 from utils.performance import CpuSample, MemorySample, PerformanceCollector
@@ -38,6 +40,7 @@ class MetricReading:
     detail: str = ""
     high: float | None = None
     critical: float | None = None
+    sensor_type: str = ""
 
 
 @dataclass(frozen=True)
@@ -61,9 +64,12 @@ class DashboardService:
     SLOW_GROUPS = frozenset({"temperature", "battery", "gpu", "storage"})
 
     def __init__(self, *, collector: PerformanceCollector | None = None,
-                 clock: Callable[[], float] = time.time) -> None:
+                 clock: Callable[[], float] = time.time, adaptive_history=None) -> None:
         self.collector = collector or PerformanceCollector()
         self._clock = clock
+        self._history = adaptive_history
+        self._merge_lock = Lock()
+        self._identity_lock = Lock()
         self._identity: dict[str, str] | None = None
         self._latest = DashboardSnapshot((), {}, 0.0)
         self._cpu_per_core: tuple[float, ...] = ()
@@ -128,10 +134,10 @@ class DashboardService:
     def _metric(self, identifier: str, group: str, label: str, value: float | None,
                 unit: str, source: str, *, status: str | None = None,
                 reason: str = "", detail: str = "", high: float | None = None,
-                critical: float | None = None) -> MetricReading:
+                critical: float | None = None, sensor_type: str = "") -> MetricReading:
         state = status or ("ready" if value is not None else "error")
         return MetricReading(identifier, group, label, value, unit, state, source,
-                             self._clock() if value is not None else None, reason, detail, high, critical)
+                             self._clock() if value is not None else None, reason, detail, high, critical, sensor_type)
 
     def _fast(self) -> list[MetricReading]:
         samples = self.collector.collect_all()
@@ -162,7 +168,8 @@ class DashboardService:
         sensors = TemperatureManager.get_all_sensors()
         readings = [self._metric(f"temperature:{sensor.source or sensor.name + ':' + sensor.label}",
                                  "temperature", sensor.label, sensor.current, "°C", sensor.source or "/sys/class/hwmon",
-                                 detail=sensor.name, high=sensor.high or None, critical=sensor.critical or None)
+                                 detail=sensor.name, high=sensor.high or None, critical=sensor.critical or None,
+                                 sensor_type=getattr(sensor, "sensor_type", ""))
                     for sensor in sensors]
         if readings:
             return readings
@@ -178,16 +185,8 @@ class DashboardService:
                 continue
             identifier = f"battery:{directory.name}"
             present = self._read(directory / "present")
-            capacity = self._number(directory / "capacity") if present != "0" else None
-            if capacity is not None and not 0 <= capacity <= 100:
-                capacity = None
-            if capacity is None and present != "0":
-                for family in ("energy", "charge"):
-                    current = self._number(directory / f"{family}_now")
-                    full = self._number(directory / f"{family}_full")
-                    if current is not None and full is not None and full > 0 and 0 <= current <= full:
-                        capacity = round(current / full * 100, 1)
-                        break
+            capacity, health, _ = (battery_percentages(lambda name: self._read(directory / name))
+                                   if present != "0" else (None, None, None))
             state = self._read(directory / "status") or "Unknown charging status"
             readings.append(self._metric(identifier, "battery", directory.name, capacity, "%", str(directory),
                                          status="unavailable" if present == "0" else None,
@@ -195,13 +194,6 @@ class DashboardService:
                                          detail=state))
             if present == "0":
                 continue
-            health = None
-            for family in ("energy", "charge"):
-                full = self._number(directory / f"{family}_full")
-                design = self._number(directory / f"{family}_full_design")
-                if full is not None and full >= 0 and design is not None and design > 0:
-                    health = round(full / design * 100, 1)
-                    break
             readings.append(self._metric(identifier + ".health", "battery", f"{directory.name} health", health, "%",
                                          str(directory), status="ready" if health is not None else "unavailable",
                                          reason="" if health is not None else "Battery design capacity is unavailable"))
@@ -487,10 +479,13 @@ class DashboardService:
         return result
 
     def collect(self, *, fast: bool = True, slow: bool = True) -> DashboardSnapshot:
-        if self._identity is None:
-            self._identity = self._facts()
+        # On split startup only the slow worker probes platform identity.
+        if self._identity is None and (slow or not fast or self._history is None):
+            with self._identity_lock:
+                if self._identity is None:
+                    self._identity = self._facts()
         fresh = []
-        maintenance = self._latest.maintenance
+        maintenance = None
         groups: set[str] = set()
         if fast:
             groups.update(self.FAST_GROUPS)
@@ -502,6 +497,23 @@ class DashboardService:
             fresh.extend(self._gpus())
             fresh.extend(self._storage())
             maintenance = self._maintenance()
+            if self._history is not None:
+                cpu = [m for m in self._latest.metrics if m.group in self.FAST_GROUPS]
+                profile = self._read(Path("/sys/firmware/acpi/platform_profile")) or ""
+                observation = self._history.observe(tuple(cpu + fresh), self._clock(), profile)
+                maintenance = {**maintenance, "adaptive": observation}
+        # Only the merge is serialized. A slow external probe cannot stall CPU
+        # and network readings, or overwrite their newer snapshot.
+        with self._merge_lock:
+            return self._merge(fresh, groups, maintenance)
+
+    def reset_periods(self) -> None:
+        if self._history is not None:
+            self._history.reset()
+
+    def _merge(self, fresh, groups, maintenance) -> DashboardSnapshot:
+        if maintenance is None:
+            maintenance = self._latest.maintenance
         previous = {metric.id: metric for metric in self._latest.metrics}
         merged = [metric for metric in self._latest.metrics if metric.group not in groups]
         for metric in fresh:
@@ -513,5 +525,5 @@ class DashboardService:
         for prior in previous.values():
             if prior.group in groups and prior.value is not None:
                 merged.append(replace(prior, status="stale", reason="Source is no longer available"))
-        self._latest = DashboardSnapshot(tuple(merged), dict(self._identity), self._clock(), maintenance, self._cpu_per_core)
+        self._latest = DashboardSnapshot(tuple(merged), dict(self._identity or {}), self._clock(), maintenance, self._cpu_per_core)
         return self._latest

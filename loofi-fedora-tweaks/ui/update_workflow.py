@@ -5,10 +5,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any, cast
 
+from core.tasks.update_flow import UpdateStatus
 from core.tasks import UPDATE_SOURCES, UpdateOverviewState, UpdateSourceState, update_cta
 from services.software.update_overview import Source, UpdateOverviewService
 from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ui.components import Card, InlineNotice, PageScaffold, PrimaryButton, StatusBadge
 from ui.components.layout import AdaptiveGrid
@@ -52,7 +53,14 @@ class UpdateWorkflowPage(QWidget):
         root.addWidget(self.scaffold)
         self.sources_button = QuietButton(self.tr("View package sources"), description=self.tr("Inspect locally configured DNF sources in Apps."))
         self.sources_button.clicked.connect(self._request_package_sources)
-        self.scaffold.add_widget(self.sources_button)
+        header = QWidget()
+        row = QHBoxLayout(header)
+        row.setContentsMargins(0, 0, 0, 0)
+        self.coverage_label = QLabel()
+        self.coverage_label.setWordWrap(True)
+        row.addWidget(self.coverage_label, 1)
+        row.addWidget(self.sources_button)
+        self.scaffold.add_widget(header)
         self.state_notice = InlineNotice(
             self.tr("Choose an update source"),
             self.tr("Each source is checked, reviewed, updated, and verified independently."),
@@ -248,7 +256,16 @@ class UpdateWorkflowPage(QWidget):
         self._checking_source = None
         self._notify_stopped()
 
+    def _skip_flatpak_projection(self) -> bool:
+        # A check for one installation belongs to its detail card. It cannot
+        # replace a full source result or an operation awaiting verification.
+        state = self.source_state("flatpak")
+        return (self.flatpak_updates.scoped or state.status in {"awaiting_reboot", "verifying", "preparing"}
+                or bool(state.metadata.get("recovery_required")))
+
     def _on_flatpak_check_started(self) -> None:
+        if self._skip_flatpak_projection():
+            return
         current = self.source_state("flatpak")
         self.set_source(
             current.with_status(
@@ -260,6 +277,8 @@ class UpdateWorkflowPage(QWidget):
         )
 
     def _on_flatpak_snapshot(self, data: object) -> None:
+        if self._skip_flatpak_projection():
+            return
         if not isinstance(data, Mapping):
             return
         current = self.source_state("flatpak")
@@ -267,37 +286,24 @@ class UpdateWorkflowPage(QWidget):
         candidate_list = list(candidates) if isinstance(candidates, (list, tuple)) else []
         available = bool(data.get("available", False))
         checked_at = str(data.get("checked_at", "") or "")
-        if candidate_list:
-            self.set_source(
-                current.with_status(
-                    "available",
-                    item_count=len(candidate_list),
-                    checked_at=checked_at or current.checked_at,
-                    stale=False,
-                    message=str(data.get("error") or ""),
-                )
-            )
-        elif available:
-            self.set_source(
-                current.with_status(
-                    "up_to_date",
-                    item_count=0,
-                    checked_at=checked_at or current.checked_at,
-                    stale=False,
-                    message="",
-                )
-            )
+        # An incomplete check cannot establish freshness for all
+        # installations. The separate detail card still shows its evidence.
+        incomplete = data.get("status") in {"partial", "cancelled"} or not available
+        status: UpdateStatus
+        if incomplete:
+            message = str(data.get("error") or self.tr("Some Flatpak installations could not be checked."))
+            status = "error"
         else:
-            self.set_source(
-                current.with_status(
-                    "error",
-                    stale=True,
-                    checked_at=checked_at or current.checked_at,
-                    message=str(data.get("error") or self.tr("Flatpak update discovery is unavailable.")),
-                )
-            )
+            message = ""
+            status = "available" if candidate_list else "up_to_date"
+        self.set_source(UpdateSourceState(
+            "flatpak", status, item_count=len(candidate_list), stale=incomplete,
+            checked_at=checked_at or current.checked_at, message=message,
+        ))
 
     def _on_flatpak_check_failed(self, message: str) -> None:
+        if self._skip_flatpak_projection():
+            return
         current = self.source_state("flatpak")
         self.set_source(
             current.with_status(
@@ -327,9 +333,9 @@ class UpdateWorkflowPage(QWidget):
             kind = "warning"
             title = "Verification failed"
         elif status in {"cancelled", "interrupted"}:
-            next_status = "cancelled"
+            next_status = status
             kind = "warning"
-            title = "Update cancelled"
+            title = "Update interrupted" if status == "interrupted" else "Update cancelled"
         else:
             next_status = "failed"
             kind = "warning"
@@ -339,11 +345,11 @@ class UpdateWorkflowPage(QWidget):
         self.set_source(
             current.with_status(
                 next_status,  # type: ignore[arg-type]
-                stale=next_status == "cancelled",
+                stale=next_status in {"cancelled", "interrupted"},
                 run_id=run_id or current.run_id,
                 reboot_required=next_status == "awaiting_reboot",
                 message=message,
-                metadata={**current.metadata, "recovery_required": next_status == "verification_failed"},
+                metadata={**current.metadata, "recovery_required": next_status in {"verification_failed", "interrupted"}},
             )
         )
         self.set_notice(kind, title, message)
@@ -378,6 +384,13 @@ class UpdateWorkflowPage(QWidget):
         return True
 
     def _render_state(self) -> None:
+        current = [item for item in self.state.sources if not item.stale and item.status in {"up_to_date", "available"}]
+        summary = self.tr("No current checks · Choose a source below")
+        if current:
+            summary = self.tr("%1 updates · %2 of %3 sources current").replace(
+                "%1", str(sum(item.item_count for item in current))
+            ).replace("%2", str(len(current))).replace("%3", str(len(UPDATE_SOURCES)))
+        self.coverage_label.setText(summary)
         for source in UPDATE_SOURCES:
             state = self.state.source(source)
             _card, badge, details, button = self._cards[source]
@@ -401,23 +414,33 @@ class UpdateWorkflowPage(QWidget):
                 "interrupted": "Interrupted",
             }.get(state.status, state.status)
             kind = "success" if state.status in {"up_to_date", "succeeded"} else "warning" if state.status in {"error", "cancelled", "failed", "interrupted", "verification_failed", "missing_tool", "unsupported"} else "info"
-            badge.set_status(self.tr(str(state.metadata.get("status_label", label))), kind=kind)
-            if state.status == "unchecked":
+            outdated = state.status == "stale" or (state.stale and state.status in {"available", "up_to_date"})
+            if outdated:
+                badge.set_status(self.tr("Check required"), kind="warning")
+            else:
+                badge.set_status(self.tr(str(state.metadata.get("status_label", label))), kind=kind)
+            if outdated:
+                summary = self.tr("The previous result is out of date. Check this source again.")
+            elif state.status == "unchecked":
                 summary = self.tr("Check this source to discover available updates.")
             elif state.status == "up_to_date":
                 summary = self.tr("No updates were reported by this source.")
-            elif state.status == "awaiting_reboot" or state.reboot_required:
+            elif state.status == "awaiting_reboot":
                 summary = self.tr("Restart the computer when ready, then continue verification.")
-            elif state.status in {"error", "failed", "cancelled", "stale"}:
+            elif state.status in {"error", "failed", "cancelled"}:
                 summary = self.tr("Check this source again before applying changes.")
-            elif state.status == "verification_failed":
-                summary = self.tr("Review the failed verification in Activity before another update.")
+            elif state.status in {"verification_failed", "interrupted"}:
+                summary = self.tr("Check the recorded result in Activity before another update.")
             elif state.status in {"missing_tool", "unsupported"}:
                 summary = self.tr("This source is unavailable on this system.")
             elif state.status == "available":
                 summary = self.tr("%1 updates available").replace("%1", str(state.item_count))
-                if state.stale:
-                    summary += self.tr(" · Check again before updating")
+                if state.reboot_required:
+                    summary += self.tr(" · Restart required after installation")
+                elif state.metadata.get("restart_known"):
+                    summary += self.tr(" · No restart required")
+                else:
+                    summary += self.tr(" · Review to check restart requirements")
             else:
                 summary = ""
             candidate_detail = "\n".join(state.details)
@@ -475,11 +498,13 @@ class UpdateWorkflowPage(QWidget):
         return flatpak_stopped and preparation_stopped and restart_stopped
 
     def _request_source(self, source: str) -> None:
-        if source == "flatpak":
-            self.flatpak_updates.check()
-            return
         cta = update_cta(self.state.source(source))
         if not cta.enabled:
+            return
+        if source == "flatpak" and cta.action in {"check", "update"}:
+            if self.flatpak_updates.scoped:
+                self.flatpak_updates.preselect()
+            self.flatpak_updates.check()
             return
         self.sourceActionRequested.emit(source, cta.action)
 

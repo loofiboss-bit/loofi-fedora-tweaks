@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from math import isfinite
 from typing import Any, Iterable, Mapping
 
 from core.actions.recovery_presentation import recovery_presentation
@@ -38,6 +39,7 @@ class InsightsEngine:
         candidates.extend(self._restart_advice_rules(context, now))
         candidates.extend(self._storage_and_health_rules(context, now))
         candidates.extend(self._trend_rules(context, now))
+        candidates.extend(self._hardware_rules(context, now))
         candidates.extend(self._blueprint_drift_rules(context, now))
         candidates.extend(self._update_rules(context, now))
         candidates.extend(self._latest_diagnosis_rules(context, now))
@@ -301,6 +303,48 @@ class InsightsEngine:
                     dismiss_key=build_dismiss_key(f"storage-{mount_label}", evidence),
                 )
             )
+        return results
+
+    def _hardware_rules(self, context: SystemContextSnapshot, now: float) -> list[SystemInsight]:
+        from core.diagnostics.adaptive import LIMITS, MAX_GAP, MIN_PERIODS
+
+        results: list[SystemInsight] = []
+        history = context.maintenance.get("adaptive")
+        if not isinstance(history, Mapping):
+            return results
+        findings = history.get("findings")
+        if history.get("status") != "ready" or not isinstance(findings, (list, tuple)):
+            return results
+        if FreshnessInfo.from_timestamp(history.get("observed_at"), now=now, ttl_seconds=MAX_GAP).state != "fresh":
+            return results
+        for finding in findings:
+            if not isinstance(finding, Mapping):
+                continue
+            kind = finding.get("kind")
+            count = finding.get("count")
+            if not isinstance(kind, str) or kind not in LIMITS or not isinstance(count, int) or count < MIN_PERIODS:
+                continue
+            values = (finding.get("current"), finding.get("usual"))
+            if not all(isinstance(value, (int, float)) and isfinite(value) for value in values):
+                continue
+            title, unit, window, _ = LIMITS[kind]
+            freshness = FreshnessInfo.from_timestamp(finding.get("sampled_at"), now=now, ttl_seconds=window + 15)
+            if freshness.state != "fresh":
+                continue
+            identifier = "adaptive-" + kind
+            evidence = (
+                InsightEvidence("Local history", "Recent", f"{finding['current']} {unit} across two {window // 60}-minute periods"),
+                InsightEvidence("Local history", "Baseline", f"{finding['usual']} {unit} across {finding['count']} comparable periods"),
+                InsightEvidence("Local history", "Power", str(history.get("power", "unknown"))),
+            )
+            results.append(SystemInsight(
+                id=identifier, category="health_trend", priority=28, severity="attention",
+                title=title, why=f"{finding['current']} {unit} compared with a usual {finding['usual']} {unit}. The cause is unknown.",
+                evidence=evidence, freshness=freshness, benefit="Review the measurements and check possible causes.",
+                route="health", button="Review power" if kind == "battery" else "Review performance",
+                context={"symptom": "battery_problem" if kind == "battery" else "system_slow"},
+                dismiss_key=build_dismiss_key(identifier, evidence),
+            ))
         return results
 
     def _trend_rules(self, context: SystemContextSnapshot, now: float) -> list[SystemInsight]:

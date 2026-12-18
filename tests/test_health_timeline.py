@@ -192,8 +192,9 @@ class TestLegacyHealthTimelineReaders(unittest.TestCase):
     @patch("os.listdir", return_value=["thermal_zone0", "cooling_device0"])
     @patch("os.path.isdir", return_value=True)
     @patch("os.path.isfile", return_value=True)
-    @patch("builtins.open", mock_open(read_data="65000\n"))
-    def test_cpu_temp_reads_thermal_zone(self, mock_isfile, mock_isdir, mock_listdir):
+    @patch("builtins.open")
+    def test_cpu_temp_reads_thermal_zone(self, opened, mock_isfile, mock_isdir, mock_listdir):
+        opened.side_effect = [mock_open(read_data="x86_pkg_temp")(), mock_open(read_data="65000")()]
         self.assertEqual(HealthTimeline._get_cpu_temp(), 65.0)
 
     @patch("os.path.isdir", return_value=False)

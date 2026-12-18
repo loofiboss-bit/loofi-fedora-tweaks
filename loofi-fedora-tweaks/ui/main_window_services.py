@@ -65,6 +65,7 @@ from ui.navigation import DestinationHost, DestinationSidebar
 from ui.main_window_interactions import MainWindowInteractionMixin
 
 if TYPE_CHECKING:
+    from ui.dashboard_controller import DashboardController
     from core.plugins.spec import PluginSpec
     from utils.pulse import PulseThread, SystemPulse
 
@@ -90,6 +91,17 @@ class MainWindowServiceMixin:
 
     pulse: SystemPulse | None
     pulse_thread: PulseThread | None
+    _dashboard_controller: DashboardController | None
+
+    def _shared_dashboard_controller(self: Any) -> "DashboardController":
+        """Share a single sampler regardless of which hardware page opens first."""
+        from ui.dashboard_controller import DashboardController
+        controller: DashboardController | None = self._dashboard_controller
+        if controller is None:
+            controller = DashboardController(parent=self)
+            controller.set_suspended(not self.isVisible() or self.isMinimized())
+            self._dashboard_controller = controller
+        return controller
 
     def _start_pulse_listener(self: Any) -> None:
         """Initialize and start the Pulse event listener."""

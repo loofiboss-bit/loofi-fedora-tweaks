@@ -24,6 +24,7 @@ class MainWindowSetupMixin:
         widget.settingsReviewRequested.connect(
             lambda setup_id, keys, owner=widget: self._review_reference_settings(owner, setup_id, keys)
         )
+        widget.adaptRequested.connect(lambda setup_id, owner=widget: self._adapt_setup(owner, setup_id))
         widget.applyRequested.connect(lambda setup_id, owner=widget: self._apply_setup(owner, setup_id))
         widget.importRequested.connect(lambda document, owner=widget: self._import_setup(owner, document))
         widget.profileReviewRequested.connect(
@@ -185,6 +186,47 @@ class MainWindowSetupMixin:
             return False
         return bool(self._apply_setup(page, setup_id, continuation_progress_id=progress_id))
 
+    def _adapt_setup(self: Any, page: Any, setup_id: str) -> bool:
+        from types import SimpleNamespace
+        from core.tasks.setup_configurations import SetupLibrary
+        from core.tasks.setup_intelligence import TOUCHPAD_SETTINGS, adaptation_items
+
+        if not self._setup_idle(page):
+            return False
+        previous = page._selected_revision
+        try:
+            library = SetupLibrary()
+            library.review_binding(setup_id, previous)
+            original = library.get(previous.original_id if previous else setup_id)
+        except (OSError, ValueError) as exc:
+            page.set_status(str(exc))
+            return False
+        adapter = self._new_utility_operation_adapter(phase="inspection", operation_name=self.tr("Checking compatibility"))
+        controller = self._profile_controller()
+        results: list[Any] = []
+
+        def read() -> tuple[Any, ...]:
+            inventory, states, discovery, _, desktop = self._setup_scan(original, adapter, controller, discover_apps=True)
+            count = None
+            if any(key in TOUCHPAD_SETTINGS for key, _ in original.profile.settings):
+                from services.hardware.diagnostic_probes import HardwareDiagnosticProbe
+                signal = SimpleNamespace(is_cancelled=lambda: adapter.cancel_requested)
+                probe = HardwareDiagnosticProbe().collect("input", cancellation=signal)
+                if "input_devices" not in probe.errors:
+                    count = probe.facts.get("touchpads")
+            return adaptation_items(original, inventory, states, discovery.records if discovery else (), desktop, touchpads=count)
+
+        def finish() -> None:
+            if results and page._selected_setup_id == setup_id and page._selected_revision == previous:
+                page.show_adaptation(original, results[0])
+
+        adapter.finished.connect(results.append)
+        adapter.failed.connect(page.set_status)
+        adapter.cancelled.connect(lambda: page.set_status(self.tr("Compatibility check cancelled.")))
+        adapter.stopped.connect(finish)
+        page.set_status(self.tr("Checking local apps, sources and supported settings…"))
+        return bool(adapter.start(read))
+
     def _apply_setup(self: Any, page: Any, setup_id: str, *, continuation_progress_id: str = "") -> bool:
         """Recheck current state, then sequence fresh app and profile reviews."""
         if not self._setup_idle(page):
@@ -192,7 +234,9 @@ class MainWindowSetupMixin:
         from core.tasks.setup_configurations import SetupLibrary
 
         try:
-            document = SetupLibrary().get(str(setup_id))
+            library = SetupLibrary()
+            document = library.get(str(setup_id))
+            binding = library.review_binding(setup_id, page._selected_revision)
         except (OSError, ValueError) as exc:
             page.set_status(str(exc))
             return False
@@ -201,7 +245,7 @@ class MainWindowSetupMixin:
         scan_results: list[Any] = []
         adapter.finished.connect(scan_results.append)
         adapter.stopped.connect(lambda: self._prepare_setup_reviews(
-            page, setup_id, document, scan_results[0], continuation_progress_id=continuation_progress_id
+            page, setup_id, document, scan_results[0], continuation_progress_id=continuation_progress_id, review_binding=binding
         ) if scan_results else None)
         adapter.failed.connect(page.set_status)
         adapter.cancelled.connect(lambda: page.set_status(self.tr("Setup preparation was cancelled. No changes were made.")))
@@ -209,9 +253,9 @@ class MainWindowSetupMixin:
         return bool(adapter.start(lambda: self._setup_scan(document, adapter, controller, discover_apps=True)))
 
     def _prepare_setup_reviews(self: Any, page: Any, setup_id: str, document: Any, scan: tuple[Any, ...],
-                               *, continuation_progress_id: str = "") -> None:
+                               *, continuation_progress_id: str = "", review_binding: str = "") -> None:
         from PyQt6.QtWidgets import QMessageBox, QInputDialog
-        from core.tasks.setup_configurations import SetupProgressStore, available_flatpak_targets, compare_setup
+        from core.tasks.setup_configurations import SetupLibrary, SetupProgressStore, available_flatpak_targets, compare_setup
 
         inventory, states, discovery, installations, host_desktop = scan
         previous_run = None
@@ -224,7 +268,8 @@ class MainWindowSetupMixin:
                                 .replace("%1", str(exc)))
                 return
             if (previous_run is None or previous_run.get("setup_id") != setup_id
-                    or previous_run.get("setup_digest") != document.digest):
+                    or previous_run.get("setup_digest") != document.digest
+                    or previous_run.get("review_binding", "") != review_binding):
                 page.set_status(self.tr("The active setup no longer matches this configuration. Compare and start a fresh review."))
                 return
         previous_steps = previous_run.get("steps", {}) if previous_run is not None else {}
@@ -429,9 +474,13 @@ class MainWindowSetupMixin:
             selection = replace(selection, bundle=bundle)
 
         try:
+            if (page._selected_setup_id != setup_id
+                    or SetupLibrary().review_binding(setup_id, page._selected_revision) != review_binding):
+                page.set_status(self.tr("Configuration or reference changed. Start a fresh review."))
+                return
             progress_store = SetupProgressStore()
             progress_store.reconcile(setup_id, document.digest, comparison, active_run_id=continuation_progress_id,
-                                     target_installations=targets)
+                                     target_installations=targets, review_binding=review_binding)
         except (OSError, ValueError) as exc:
             page.set_status(self.tr("Previous setup progress could not be reconciled; no change was started. %1").replace("%1", str(exc)))
             return
@@ -459,7 +508,8 @@ class MainWindowSetupMixin:
             progress_id = continuation_progress_id
         else:
             try:
-                progress_id = progress_store.start(setup_id, document.digest, steps, target_installations=targets)
+                progress_id = progress_store.start(setup_id, document.digest, steps, target_installations=targets,
+                                                   review_binding=review_binding)
             except (OSError, ValueError) as exc:
                 page.set_status(self.tr("Setup progress could not be saved; no change was started. %1").replace("%1", str(exc)))
                 return
@@ -495,7 +545,8 @@ class MainWindowSetupMixin:
                 return False
             profile = replace(document.profile, settings=settings)
             steps = tuple(f"setting:{key}" for key, _value in settings)
-            progress_id = SetupProgressStore().start(setup_id, document.digest, steps)
+            binding = library.review_binding(setup_id, page._selected_revision)
+            progress_id = SetupProgressStore().start(setup_id, document.digest, steps, review_binding=binding)
         except (OSError, ValueError) as exc:
             page.set_status(str(exc))
             return False
@@ -548,6 +599,16 @@ class MainWindowSetupMixin:
             return
         from core.tasks.setup_configurations import SetupProgressStore
         from ui.setup_configurations import setup_setting_status
+        from core.tasks.setup_configurations import SetupLibrary
+
+        try:
+            record = next((row for row in SetupProgressStore().list() if row["id"] == progress_id), None)
+            if (not record or record["setup_id"] != page._selected_setup_id
+                    or record.get("review_binding", "") != SetupLibrary().review_binding(record["setup_id"], page._selected_revision)):
+                raise ValueError(self.tr("Configuration or reference changed. Start a fresh review."))
+        except (OSError, ValueError) as exc:
+            page.record_profile_review_stopped(progress_id, profile, "interrupted", str(exc))
+            return
 
         def checkpoint(item: ProfileEntryResult) -> None:
             SetupProgressStore().update(progress_id, f"setting:{item.id}", setup_setting_status(item.status),

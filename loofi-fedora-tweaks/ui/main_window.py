@@ -543,11 +543,7 @@ class MainWindow(
         if plugin_id in {"overview", "monitor"}:
             setter = getattr(widget, "set_controller" if plugin_id == "overview" else "set_dashboard_controller", None)
             if callable(setter):
-                from ui.dashboard_controller import DashboardController
-                if self._dashboard_controller is None:
-                    self._dashboard_controller = DashboardController(parent=self)
-                    self._dashboard_controller.set_suspended(not self.isVisible() or self.isMinimized())
-                setter(self._dashboard_controller)
+                setter(self._shared_dashboard_controller())
         if plugin_id == "overview":
             set_profile = getattr(widget, "set_platform_profile", None)
             if callable(set_profile):

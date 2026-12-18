@@ -38,39 +38,36 @@ python3 scripts/gen_tweaks_doc.py
 python3 scripts/gen_tweaks_doc.py --check
 ```
 
-## 3. Verify code and packages
+## 3. Match checks to risk
 
-Run the maintained gates from the repository root:
+- Use `just verify-list` and `just verify` for working changes. Set `TEST_BASE`
+  to the merge base for branch work. CI uses the same selector. Unknown or
+  shared code widens the selection. Safety cases always run.
+- Run `just verify-release` for the maintained product areas, architecture
+  boundaries, catalog and version. Check lint and types for code changes.
+- Exercise denied authorization, invalid inputs, plan drift, interrupted writes,
+  failed independent verification and safe restoration wherever applicable.
+  A failing safety case blocks the affected change. Preserve system reviews.
+- Use `just test`, `just test-coverage` or an isolated VM when the risk calls
+  for broader evidence. No coverage percentage or VM matrix is required.
+  A real reboot claim requires a real reboot of the tested package.
+
+## 4. Check the candidate and record evidence
+
+Run `just check-packaging` in a disposable source copy because it clears
+`build/`. Run `just build-rpm` and record NEVRA, size and SHA-256. Install the
+exact RPM in an isolated Fedora environment. As a temporary regular user run
 
 ```bash
-just verify
-just build-rpm
-just check-packaging
+python3 scripts/package_smoke.py --launcher /usr/bin/loofi-fedora-tweaks
+timeout 30 python3 -I scripts/package_gui_smoke.py
 ```
 
-`just verify` includes lint, mypy, architecture checks, tests, and the 85%
-coverage gate. `just check-packaging` checks generated requirements and builds
-the package manifest. `just build-rpm` creates a local RPM; neither command
-installs it or publishes it.
-
-Also inspect the final changes and working tree:
-
-```bash
-git diff --check
-git status --short
-python3 scripts/bump_version.py --check
-python3 scripts/gen_tweaks_doc.py --check
-```
-
-## 4. Review automated behavior coverage
-
-Run automated regression tests for the changed behavior, including GUI and CLI
-paths where applicable, success and failure states, independent readback, and
-restore behavior for settings. Use `just test-full` when a change affects
-Fedora KDE guest workflows covered by the isolated VM suite. Fresh-disk and
-Wayland VM runs are optional and selected according to change risk. Automated
-evidence must state its boundaries; human or manual desktop checks are not
-required for release approval and do not block it.
+Record **Verified**, **Not tested** and **Known limitations** in every
+version's release notes. Identify the environment, commands, observed results,
+failed checks, fixture boundaries and optional tests skipped. Separate CLI,
+offscreen GUI, active desktop, physical hardware and publication evidence.
+Run `git diff --check` and inspect the working tree before handoff.
 
 ## 5. Understand publication triggers
 
@@ -94,12 +91,3 @@ exact package transaction. Install only after the simulation succeeds. Read
 back NEVRA, package integrity, CLI behavior, settings checksum, and package
 consistency. Preserve user settings and do not infer physical qualification
 from generated screenshots.
-
-## v33.0.1 manual VM exception
-
-The default-off `waive_v33_vm_e2e` workflow_dispatch input applies only to
-33.0.1 and was explicitly authorized for publication after failed runs
-38178492268 and 38178492259. It skips VM E2E while preserving all other release
-gates. Document the exception and unresolved crash in release notes; do not
-report the skipped job as passed. Later versions retain the normal VM gate.
-See [v33.0.1 publication evidence](reports/V33.0.1_RELEASE_PUBLICATION.md).

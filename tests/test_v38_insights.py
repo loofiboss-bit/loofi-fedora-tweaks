@@ -176,7 +176,7 @@ class TestBlueprintUi(unittest.TestCase):
     @patch("ui.setup_configurations.SetupProgressStore.list", return_value=())
     @patch("ui.setup_configurations.SetupLibrary")
     def test_reference_navigation_opens_read_only_exact_comparison(self, library, _progress):
-        library.return_value.list.return_value = ((DOC.digest, DOC),)
+        library.return_value.snapshot.return_value = (((DOC.digest, DOC),), (), DOC.digest)
         library.return_value.get_active_reference.return_value = DOC.digest
         page = SetupConfigurationsPage()
         apply = Mock()
@@ -209,10 +209,12 @@ class TestBlueprintUi(unittest.TestCase):
     def test_settings_only_review_reloads_active_document(self, library, store):
         library.return_value.get.return_value = DOC
         library.return_value.get_active_reference.return_value = DOC.digest
-        page = Mock(_selected_setup_id=DOC.digest)
+        library.return_value.review_binding.return_value = "b" * 64
+        page = Mock(_selected_setup_id=DOC.digest, _selected_revision=None)
         shell = Mock()
         MainWindowSetupMixin._review_reference_settings(shell, page, DOC.digest, ("kde-single-click",))
-        store.return_value.start.assert_called_once_with(DOC.digest, DOC.digest, ("setting:kde-single-click",))
+        library.return_value.review_binding.assert_called_once_with(DOC.digest, None)
+        store.return_value.start.assert_called_once_with(DOC.digest, DOC.digest, ("setting:kde-single-click",), review_binding="b" * 64)
         shell._review_setup_profile.assert_called_once_with(page, store.return_value.start.return_value, DOC.profile)
         shell._apply_setup.assert_not_called()
         self.assertEqual(setup_setting_status("not_started"), "not_started")

@@ -1,94 +1,23 @@
 """Read-only, responsive system overview backed by the shared sampler."""
 from __future__ import annotations
 
-from collections import deque
 from datetime import datetime
-import math
-
-from PyQt6.QtCore import QPointF, QTimer, Qt, pyqtSignal
-from PyQt6.QtGui import QFont, QLinearGradient, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import QComboBox, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
 
 from core.plugins.interface import PluginInterface
-from core.tasks.next_steps import next_steps
 from core.product_catalog import plugin_metadata_for_module
-from ui.components.actions import QuietButton, SecondaryButton
+from core.tasks.next_steps import next_steps
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QFont
+from PyQt6.QtWidgets import QBoxLayout, QComboBox, QGridLayout, QHBoxLayout, QLabel, QProgressBar, QVBoxLayout, QWidget
+
+from ui.components.actions import PrimaryButton, QuietButton, SecondaryButton
 from ui.components.cards import Card
 from ui.components.feedback import DetailsDisclosure, InlineNotice, StatusBadge, WrappedMessageLabel
-from ui.design import semantic_qcolor
+from ui.components.hardware_strip import HardwareStrip, MetricGraph
+from ui.design import semantic_color
 from ui.guide_panel import GuidePanel
+from ui.icon_pack import get_qicon
 from ui.profile_resume import ProfileResumeCard
-
-
-class MetricGraph(QWidget):
-    """Bounded unit-aware graph; unavailable samples leave real gaps."""
-
-    def __init__(self, label: str, unit: str, parent=None):
-        super().__init__(parent)
-        self.label, self.unit = label, unit
-        self.points: deque[float | None] = deque(maxlen=60)
-        self.setMinimumHeight(44)
-        self.setAccessibleName(label)
-        self.setAccessibleDescription(self.tr("Recent measurements in %1").replace("%1", unit))
-
-    def add_sample(self, value):
-        value = float(value) if isinstance(value, (int, float)) and math.isfinite(value) else None
-        self.points.append(value)
-        self.update()
-
-    def paintEvent(self, event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        baseline_y = self.height() - 6
-        painter.setPen(QPen(semantic_qcolor("border", 50), 1))
-        painter.drawLine(0, baseline_y, self.width(), baseline_y)
-
-        values = [value for value in self.points if value is not None]
-        if not values or len(self.points) < 2:
-            return
-
-        scale = 100.0 if self.unit == "%" else max(max(values), 1.0)
-        line_path = QPainterPath()
-        connected = False
-        count = len(self.points)
-        step = self.width() / max(count - 1, 1)
-        first_point = None
-        last_point = None
-
-        for index, value in enumerate(self.points):
-            if value is None:
-                connected = False
-                continue
-            x = index * step
-            norm_val = min(max(value, 0.0) / scale, 1.0)
-            y = baseline_y - norm_val * (self.height() - 12)
-            point = QPointF(x, y)
-            if connected:
-                line_path.lineTo(point)
-            else:
-                line_path.moveTo(point)
-                first_point = point
-            connected = True
-            last_point = point
-
-        if first_point is not None and last_point is not None:
-            area_path = QPainterPath(line_path)
-            area_path.lineTo(last_point.x(), baseline_y)
-            area_path.lineTo(first_point.x(), baseline_y)
-            area_path.closeSubpath()
-
-            grad = QLinearGradient(0, 0, 0, baseline_y)
-            grad.setColorAt(0.0, semantic_qcolor("accent", 45))
-            grad.setColorAt(1.0, semantic_qcolor("accent", 0))
-            painter.fillPath(area_path, grad)
-
-        painter.setPen(QPen(semantic_qcolor("accent"), 2))
-        painter.drawPath(line_path)
-
-        if last_point is not None:
-            painter.setPen(QPen(semantic_qcolor("window"), 1.5))
-            painter.setBrush(semantic_qcolor("accent"))
-            painter.drawEllipse(last_point, 3.0, 3.0)
 
 
 class _MetricRow(QWidget):
@@ -247,6 +176,7 @@ class OverviewPage(QWidget, PluginInterface):
 
     def __init__(self, profile=None, parent=None):
         super().__init__(parent)
+        self.setObjectName("overviewPage")
         self.profile = profile
         self._controller = None
         self._active = False
@@ -271,24 +201,40 @@ class OverviewPage(QWidget, PluginInterface):
         header.addWidget(self.identity, 1)
         self.pause_button = QuietButton(self.tr("Pause"), description=self.tr("Pause live measurements"))
         self.pause_button.clicked.connect(self._toggle_pause)
-        self.show_intro_button = QuietButton(
-            self.tr("Show introduction"),
+        self.show_intro_button = SecondaryButton(
+            self.tr("Smart Start"),
             description=self.tr("Show the optional first-run guidance."),
         )
         self.show_intro_button.clicked.connect(self._show_intro)
-        self.jump_start_button = QuietButton(self.tr("Smart Start"), description=self.tr("Choose a desktop goal"))
+        self.jump_start_button = SecondaryButton(self.tr("Smart Start"), description=self.tr("Choose a desktop goal"))
         self.jump_start_button.clicked.connect(self._focus_smart_start)
-        header.addWidget(self.jump_start_button)
         self.show_intro_button.hide()
         self.refresh_button = SecondaryButton(self.tr("Refresh"), description=self.tr("Refresh system measurements"))
         self.refresh_button.clicked.connect(self._refresh)
-        header.addWidget(self.show_intro_button)
         header.addWidget(self.pause_button)
         header.addWidget(self.refresh_button)
         root.addLayout(header)
         self.notice = InlineNotice(self.tr("Collecting system information"), self.tr("Measurements run while this page is visible."))
         self.notice.setObjectName("overviewNotice")
         root.addWidget(self.notice)
+        self.hardware_title = QLabel(self.tr("Hardware"))
+        self.hardware_title.setObjectName("cardTitle")
+        self.last_measured = QLabel()
+        self.last_measured.setObjectName("cardDescription")
+        self.last_measured.setWordWrap(True)
+        self.details_button = QuietButton(self.tr("View details"), description=self.tr("Show all hardware measurements"))
+        self.details_button.setCheckable(True)
+        heading = QHBoxLayout()
+        heading.addWidget(self.hardware_title)
+        heading.addWidget(self.last_measured, 1)
+        heading.addWidget(self.details_button)
+        root.addLayout(heading)
+        self.hardware = HardwareStrip(self)
+        root.addWidget(self.hardware)
+        self.hardware_details = QWidget(self)
+        self.hardware_details.hide()
+        self.details_button.toggled.connect(self._set_hardware_details)
+        root.addWidget(self.hardware_details)
         self.resume_card = ProfileResumeCard(self)
         self.resume_card.openRequested.connect(lambda: self.contextRouteRequested.emit("tune", {"section": "profiles"}))
         root.addWidget(self.resume_card)
@@ -329,16 +275,26 @@ class OverviewPage(QWidget, PluginInterface):
         self.next_steps_card.hide()
         self._next_step_rows = []
         self._last_next_steps = None
-        self.setup_card = Card(
-            self.tr("My Fedora configuration"),
-            self.tr("Save selected apps and supported desktop settings so you can compare or review them on another computer."),
-            parent=self,
-        )
-        self.setup_card.setObjectName("overviewSetupConfiguration")
-        self.setup_button = QuietButton(self.tr("Open configuration"))
-        self.setup_button.setAccessibleName(self.tr("Open My Fedora configuration"))
+        self.quick_actions = QWidget(self)
+        self.quick_actions.setAccessibleName(self.tr("Quick actions"))
+        quick = QVBoxLayout(self.quick_actions)
+        quick.setContentsMargins(0, 0, 0, 0)
+        quick_title = QLabel(self.tr("Quick actions"))
+        quick_title.setObjectName("cardTitle")
+        quick_title.setFont(self.next_steps_card.title_label.font())
+        self.hardware_title.setFont(quick_title.font())
+        quick.addWidget(quick_title)
+        self.quick_row = QHBoxLayout()
+        quick.addLayout(self.quick_row)
+        self.check_button = SecondaryButton(self.tr("System check"), description=self.tr("Open System Check and Trends"))
+        self.check_button.clicked.connect(lambda: self.routeRequested.emit("maintenance:health-timeline"))
+        self.setup_button = SecondaryButton(self.tr("Open Blueprint"), description=self.tr("Save or compare your Fedora configuration"))
         self.setup_button.clicked.connect(lambda: self.routeRequested.emit("setup"))
-        self.setup_card.add_widget(self.setup_button)
+        self._quick_buttons = ((self.jump_start_button, "appearance"), (self.show_intro_button, "appearance"),
+                               (self.check_button, "maintenance"), (self.setup_button, "blueprint"))
+        for action, _ in self._quick_buttons:
+            self.quick_row.addWidget(action, 1)
+        self.refresh_icon_tints()
         # Keep the recommendation list bounded; the underlying next_steps
         # service remains the source of ranking and routing.
         self.maintenance_card = Card(self.tr("Maintenance"), parent=self)
@@ -364,7 +320,8 @@ class OverviewPage(QWidget, PluginInterface):
             label = QLabel(self.tr("No recorded result yet"))
             label.setWordWrap(True)
             label.setTextFormat(Qt.TextFormat.PlainText)
-            card.body.addWidget(label)
+            label.setObjectName("cardDescription")
+            card.body.addWidget(label, 1, Qt.AlignmentFlag.AlignTop)
             button = QuietButton(self.tr("Open %1").replace("%1", title))
             if key == "health":
                 button.clicked.connect(self._open_latest_health_session)
@@ -376,11 +333,13 @@ class OverviewPage(QWidget, PluginInterface):
         self.main_grid.setSpacing(12)
         self.detail_grid = QGridLayout()
         self.detail_grid.setSpacing(12)
-        root.addLayout(self.main_grid)
-        root.addLayout(self.detail_grid)
-        root.addWidget(self.maintenance_card)
+        details = QVBoxLayout(self.hardware_details)
+        details.setContentsMargins(0, 0, 0, 0)
+        details.addLayout(self.main_grid)
+        details.addLayout(self.detail_grid)
         root.addWidget(self.next_steps_card)
-        root.addWidget(self.setup_card)
+        root.addWidget(self.quick_actions)
+        root.addWidget(self.maintenance_card)
         root.addWidget(self.intro_card)
         self.guide_panel = GuidePanel(self)
         self.guide_panel.guideChanged.connect(self.guideChanged)
@@ -390,7 +349,7 @@ class OverviewPage(QWidget, PluginInterface):
                   ("storage", self.tr("Storage")), ("network", self.tr("Network activity")),
                   ("disk", self.tr("Disk activity")), ("temperature", self.tr("Temperatures")), ("battery", self.tr("Battery")))
         for group, title in groups:
-            card = Card(title, parent=self)
+            card = Card(title, parent=self.hardware_details)
             empty = QLabel(self.tr("Waiting for measurements"))
             empty.setWordWrap(True)
             empty.setObjectName("cardDescription")
@@ -406,6 +365,24 @@ class OverviewPage(QWidget, PluginInterface):
         root.addStretch()
         self._reflow(900)
         self.set_platform_profile(profile)
+
+    def refresh_icon_tints(self):
+        self.hardware.refresh_icon_tints()
+        for action, icon in self._quick_buttons:
+            action.setIcon(get_qicon(icon, 18, semantic_color("accent")))
+        for row, step in zip(self._next_step_rows, self._last_next_steps or ()):
+            self._set_suggestion_icon(row.layout().itemAt(4).widget(), step)
+
+    @staticmethod
+    def _set_suggestion_icon(icon, step):
+        role = {"maintenance:updates": "update", "setup": "blueprint", "health": "maintenance"}.get(step.route, "info")
+        tone = {"critical": "error", "attention": "warning"}.get(getattr(step, "severity", ""), "accent")
+        icon.setPixmap(get_qicon(role, 22, semantic_color(tone)).pixmap(22, 22))
+
+    def _set_hardware_details(self, expanded):
+        self.hardware_details.setVisible(expanded)
+        self.details_button.setText(self.tr("Hide details") if expanded else self.tr("View details"))
+        self.details_button.setAccessibleDescription(self.tr("Hide all hardware measurements") if expanded else self.tr("Show all hardware measurements"))
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -482,13 +459,13 @@ class OverviewPage(QWidget, PluginInterface):
             manager.set("overview_intro_dismissed", True)
             if not manager.save():
                 manager.set("overview_intro_dismissed", previous)
-                self.notice.set_notice("error", self.tr("Could not save preference"), self.tr("The introduction remains visible."))
+                self._notice("error", self.tr("Could not save preference"), self.tr("The introduction remains visible."))
                 return
             self._intro_dismissed = True
             self._intro_reopened = False
             self._update_intro_visibility()
         except (ImportError, OSError, RuntimeError, TypeError, ValueError):
-            self.notice.set_notice("error", self.tr("Could not save preference"), self.tr("The introduction remains visible."))
+            self._notice("error", self.tr("Could not save preference"), self.tr("The introduction remains visible."))
 
     def _show_intro(self) -> None:
         """Reopen optional guidance without starting a check or changing settings."""
@@ -501,11 +478,11 @@ class OverviewPage(QWidget, PluginInterface):
                 manager.set("overview_intro_dismissed", False)
                 if not manager.save():
                     manager.set("overview_intro_dismissed", previous)
-                    self.notice.set_notice("error", self.tr("Could not save preference"), self.tr("The introduction is open for this session."))
+                    self._notice("error", self.tr("Could not save preference"), self.tr("The introduction is open for this session."))
                 else:
                     self._intro_dismissed = False
             except (ImportError, OSError, RuntimeError, TypeError, ValueError):
-                self.notice.set_notice("error", self.tr("Could not save preference"), self.tr("The introduction is open for this session."))
+                self._notice("error", self.tr("Could not save preference"), self.tr("The introduction is open for this session."))
         self._focus_smart_start()
 
     def _update_intro_visibility(self) -> None:
@@ -545,7 +522,7 @@ class OverviewPage(QWidget, PluginInterface):
         self.refresh_button.setEnabled(not self._paused)
         self.set_active(self._active)
         if self._paused:
-            self.notice.set_notice("neutral", self.tr("Measurements paused"), self.tr("Displayed values are the last recorded measurements."))
+            self._notice("neutral", self.tr("Measurements paused"), self.tr("Displayed values are the last recorded measurements."))
 
     def _refresh(self):
         self.refresh_button.setEnabled(False)
@@ -555,8 +532,12 @@ class OverviewPage(QWidget, PluginInterface):
         if self._controller is not None:
             self._controller.refresh()
 
+    def _notice(self, kind, title, detail):
+        self.notice.set_notice(kind, title, detail)
+        self.notice.show()
+
     def _show_error(self, reason):
-        self.notice.set_notice("error", self.tr("Unable to refresh measurements"), reason)
+        self._notice("error", self.tr("Unable to refresh measurements"), reason)
 
     def set_snapshot(self, snapshot):
         if self._paused:
@@ -575,8 +556,8 @@ class OverviewPage(QWidget, PluginInterface):
         primary_identity = " · ".join(str(snapshot.identity[key]) for key in primary_keys if snapshot.identity.get(key))
         self.identity.setText(primary_identity or full_identity)
         self.identity.setToolTip(full_identity)
-        self.notice.set_notice("info", self.tr("Last measured: %1").replace("%1", _format_time(snapshot.collected_at)),
-                               self.tr("Live measurements refresh every two seconds; sensors every five seconds."))
+        self.notice.hide()
+        self.last_measured.setText(self.tr("Last measured: %1").replace("%1", _format_time(snapshot.collected_at)))
         present = set()
         temp_rows = []
         for reading in snapshot.metrics:
@@ -594,11 +575,12 @@ class OverviewPage(QWidget, PluginInterface):
             if reading.group == "temperature":
                 temp_rows.append(self._rows[reading.id])
 
+        self.hardware.update_metrics(snapshot.metrics, self._rows)
         for idx, row in enumerate(temp_rows):
-            r, c = divmod(idx, 2)
-            if self._temp_grid.indexOf(row) != -1:
-                self._temp_grid.removeWidget(row)
-            self._temp_grid.addWidget(row, r, c)
+            r, c = divmod(idx, 2 if self._columns == 4 else 1)
+            current = self._temp_grid.itemAtPosition(r, c)
+            if current is None or current.widget() is not row:
+                self._temp_grid.addWidget(row, r, c)
         self._temp_container.setVisible(bool(temp_rows))
 
         for key, row in list(self._rows.items()):
@@ -666,6 +648,7 @@ class OverviewPage(QWidget, PluginInterface):
                 button.setText(self.tr(step.button))
                 button.setAccessibleDescription(detail)
                 self._set_evidence(row.layout().itemAt(3).widget(), step)
+                self._set_suggestion_icon(row.layout().itemAt(4).widget(), step)
             return
         for row in self._next_step_rows:
             self.next_steps_card.body.removeWidget(row)
@@ -674,11 +657,16 @@ class OverviewPage(QWidget, PluginInterface):
         self._next_step_rows = []
         self.next_steps_empty.setText(self.tr("No next steps from the recorded observations."))
         self.next_steps_empty.setVisible(not suggestions)
-        for step in suggestions:
+        for index, step in enumerate(suggestions):
             row = QWidget(self.next_steps_card)
-            layout = QVBoxLayout(row)
-            layout.setContentsMargins(0, 0, 0, 0)
+            row.setObjectName("suggestionRow")
+            layout = QGridLayout(row)
+            layout.setColumnStretch(1, 1)
+            layout.setContentsMargins(0, 4, 0, 4)
+            layout.setHorizontalSpacing(12)
+            layout.setVerticalSpacing(2)
             label = QLabel(self._format_insight_title(step))
+            label.setObjectName("suggestionTitle")
             label.setWordWrap(True)
             label.setTextFormat(Qt.TextFormat.PlainText)
             detail = self._format_insight_detail(step)
@@ -686,21 +674,26 @@ class OverviewPage(QWidget, PluginInterface):
             reason.setWordWrap(True)
             reason.setTextFormat(Qt.TextFormat.PlainText)
             reason.setObjectName("cardDescription")
-            button = QuietButton(self.tr(step.button), description=detail)
+            button = (SecondaryButton if index else PrimaryButton)(self.tr(step.button), description=detail)
             context = step.context.to_dict() if step.context is not None else {}
             button.clicked.connect(lambda checked=False, destination=step.route, preselection=context: self._request_next_step(destination, preselection))
-            layout.addWidget(label)
-            layout.addWidget(reason)
-            layout.addWidget(button)
+            layout.addWidget(label, 0, 1)
+            layout.addWidget(reason, 1, 1)
+            layout.addWidget(button, 0, 2, 3, 1, Qt.AlignmentFlag.AlignVCenter)
             evidence = DetailsDisclosure(summary=self.tr("Why this suggestion?"))
             evidence.details.setMaximumHeight(120)
             self._set_evidence(evidence, step)
-            layout.addWidget(evidence)
+            layout.addWidget(evidence, 2, 1)
+            icon = QLabel()
+            self._set_suggestion_icon(icon, step)
+            layout.addWidget(icon, 0, 0, 2, 1, Qt.AlignmentFlag.AlignVCenter)
             self.next_steps_card.add_widget(row)
             self._next_step_rows.append(row)
 
     def _set_evidence(self, disclosure, step):
         lines = [self.tr("Last measured: %1").replace("%1", _format_time(step.sampled_at))] if step.sampled_at is not None else []
+        if getattr(step, "benefit", ""):
+            lines.insert(0, self.tr(step.benefit))
         if getattr(step, "sources", ()):
             sources = ", ".join(self.tr(source.replace("_", " ")) for source in step.sources)
             lines.append(self.tr("Source: %1").replace("%1", sources))
@@ -725,7 +718,7 @@ class OverviewPage(QWidget, PluginInterface):
         if severity == "critical":
             return f"[{self.tr('Critical')}] {title}"
         if severity == "attention":
-            return f"[{self.tr('Attention')}] {title}"
+            return self.tr("Review · %1").replace("%1", title)
         return title
 
     def _format_insight_detail(self, step) -> str:
@@ -733,12 +726,10 @@ class OverviewPage(QWidget, PluginInterface):
         evidence = getattr(step, "evidence", ()) or ()
         if step.id == "blueprint-drift":
             parts = [self.tr("Your current desktop differs from the selected reference.")]
-        elif evidence:
-            summary = ", ".join(f"{self.tr(str(k))}: {v}" for k, v in evidence[:2])
-            parts.append(summary)
-        benefit = str(getattr(step, "benefit", "") or "")
-        if benefit:
-            parts.append(self.tr(benefit))
+        elif getattr(step, "severity", "") == "critical":
+            parts.extend(f"{self.tr(str(k))}: {v}" for k, v in evidence[:2])
+            if getattr(step, "benefit", ""):
+                parts.append(self.tr(step.benefit))
         return " · ".join(part for part in parts if part)
 
     def _request_next_step(self, route: str, context: dict) -> None:
@@ -755,7 +746,7 @@ class OverviewPage(QWidget, PluginInterface):
             if isinstance(result, dict):
                 detail = str(result.get("summary", result.get("detail", "")))
                 status = str(result.get("status", ""))
-                text = " · ".join(self.tr(part) for part in (status.replace("_", " "), detail) if part)
+                text = " · ".join(self.tr(part) for part in (status.replace("_", " ").capitalize(), detail) if part)
                 if key == "health":
                     session = result.get("latest_session", {})
                     if not isinstance(session, dict):
@@ -782,6 +773,7 @@ class OverviewPage(QWidget, PluginInterface):
                     lines = []
                     for source in result["sources"]:
                         source_name = self.tr(str(source.get("source", "")))
+                        source_name = source_name[:1].upper() + source_name[1:]
                         source_status = str(source.get("status", "unchecked"))
                         status_label = {
                             "unchecked": "Not checked",
@@ -807,7 +799,7 @@ class OverviewPage(QWidget, PluginInterface):
                         lines.append(caption)
                     text = "\n".join(lines)
                 stamp = result.get("checked_at", result.get("timestamp", result.get("sampled_at", "")))
-                if stamp:
+                if stamp and not result.get("sources"):
                     text += "\n" + _format_time(stamp)
             else:
                 text = str(result)
@@ -828,9 +820,18 @@ class OverviewPage(QWidget, PluginInterface):
         four_panel_width = max(960, minimum_card_width * 4 + 48)
         two_panel_width = max(600, minimum_card_width * 2 + 16)
         columns = 4 if width >= four_panel_width else 2 if width >= two_panel_width else 1
+        # Derive the breakpoint from the actions, independent of current orientation.
+        buttons = [button for button, _ in self._quick_buttons if not button.isHidden()]
+        compact = width < 40 + sum(button.minimumSizeHint().width() + self.quick_row.spacing() for button in buttons)
+        self.quick_row.setDirection(QBoxLayout.Direction.TopToBottom if compact else QBoxLayout.Direction.LeftToRight)
         if columns == self._columns:
             return
         self._columns = columns
+        # Reinserting a widget changes grid order. Capture it before moving any row.
+        temperatures = [self._temp_grid.itemAt(i).widget() for i in range(self._temp_grid.count())]
+        for index, row in enumerate(temperatures):
+            r, c = divmod(index, 2 if columns == 4 else 1)
+            self._temp_grid.addWidget(row, r, c)
         for grid in (self.main_grid, self.detail_grid, self.maintenance_grid):
             while grid.count():
                 grid.takeAt(0)

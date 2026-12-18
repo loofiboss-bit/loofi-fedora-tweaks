@@ -1,15 +1,13 @@
 """Interaction, responsive-shell, tray, and theme services for MainWindow."""
 
 from __future__ import annotations
-import typing
 
 # flake8: noqa: F401
-
-
 import logging
 import os
-from time import monotonic
+import typing
 from dataclasses import dataclass, field, replace
+from time import monotonic
 from typing import TYPE_CHECKING
 
 from core.navigation import (
@@ -28,6 +26,7 @@ from core.navigation import (
 from core.plugins import PluginInterface, PluginRegistry
 from core.plugins.metadata import CompatStatus, PluginMetadata
 from core.plugins.registry import CATEGORY_ICONS
+
 try:
     from PyQt6.QtCore import QEvent, QRect, Qt, QTimer
 except ImportError:  # pragma: no cover - lightweight test doubles may omit QEvent
@@ -50,12 +49,11 @@ from PyQt6.QtWidgets import (
     QSizePolicy,
     QStackedWidget,
     QStyledItemDelegate,
-    QStyle,
     QStyleOptionViewItem,
     QTabWidget,
+    QToolButton,
     QTreeWidgetItem,
     QTreeWidgetItemIterator,
-    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -67,8 +65,8 @@ from utils.history import HistoryManager
 from utils.log import get_logger
 from version import __version__
 
-from ui.icon_pack import get_qicon, icon_tint_variant
 from ui.design import semantic_qcolor
+from ui.icon_pack import get_qicon, icon_tint_variant
 from ui.layout_primitives import LayoutMetrics, PageHeader
 from ui.lazy_widget import LazyWidget
 from ui.navigation import DestinationHost, DestinationSidebar
@@ -76,6 +74,7 @@ from ui.navigation import DestinationHost, DestinationSidebar
 if TYPE_CHECKING:
     from core.plugins.spec import PluginSpec
     from PyQt6.QtWidgets import QSystemTrayIcon
+
     from ui.notification_toast import NotificationToast
 
 logger = get_logger(__name__)
@@ -133,8 +132,9 @@ class MainWindowInteractionMixin:
         """Show the single policy-backed global discovery surface."""
         try:
             from core.navigation import GlobalSearchModel, SearchFilter
-            from ui.global_search import GlobalSearchDialog
             from utils.quick_actions_config import QuickActionsConfig
+
+            from ui.global_search import GlobalSearchDialog
 
             context = getattr(self, "_navigation_context", NavigationContext())
             configured_actions = QuickActionsConfig.get_actions()
@@ -353,28 +353,12 @@ class MainWindowInteractionMixin:
             if collapsed
             else self.tr("Collapse navigation sidebar")
         )
-        standard_pixmaps = QStyle.StandardPixmap
-        standard_icon = (
-            getattr(
-                standard_pixmaps,
-                "SP_TitleBarUnshadeButton",
-                standard_pixmaps.SP_ArrowRight,
-            )
-            if collapsed
-            else getattr(
-                standard_pixmaps,
-                "SP_TitleBarShadeButton",
-                standard_pixmaps.SP_ArrowLeft,
-            )
-        )
         tool_button_style = getattr(Qt, "ToolButtonStyle", None)
         if tool_button_style is not None:
             self._sidebar_toggle.setToolButtonStyle(tool_button_style.ToolButtonIconOnly)
         self._sidebar_toggle.setText("")
         self._sidebar_toggle.setFixedWidth(36)
-        style = self.style()
-        if style is not None:
-            self._sidebar_toggle.setIcon(style.standardIcon(standard_icon))
+        self._sidebar_toggle.setIcon(get_qicon("sidebar", size=20))
         self._sidebar_toggle.setToolTip(action)
         self._sidebar_toggle.setAccessibleName(action)
 
@@ -497,8 +481,8 @@ class MainWindowInteractionMixin:
 
     def _setup_keyboard_shortcuts(self: typing.Any) -> typing.Any:
         """Register destination-aware shell navigation shortcuts."""
-        # Ctrl+1 through Ctrl+6 select the six primary routes.
-        for i in range(1, 7):
+        # Ctrl+1 through Ctrl+7 select the seven primary routes.
+        for i in range(1, 8):
             shortcut = QShortcut(QKeySequence(f"Ctrl+{i}"), self)
             shortcut.activated.connect(lambda idx=i - 1: self._select_category(idx))
 
@@ -1066,6 +1050,14 @@ class MainWindowInteractionMixin:
             )
             if callable(refresh_section_icons):
                 refresh_section_icons()
+            for attribute, icon in (("_global_search_button", "search"), ("_sidebar_settings", "settings"), ("_sidebar_toggle", "sidebar")):
+                button = getattr(self, attribute, None)
+                if button is not None:
+                    button.setIcon(get_qicon(icon, size=20, tint=semantic_color("text_muted")))
+            for page in self.findChildren(QWidget, "overviewPage"):
+                refresh_icons = getattr(page, "refresh_icon_tints", None)
+                if callable(refresh_icons):
+                    refresh_icons()
             self._refresh_semantic_item_colors()
             self.update()
 

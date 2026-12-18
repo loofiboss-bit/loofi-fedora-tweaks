@@ -1,6 +1,6 @@
 # Loofi Fedora Tweaks Architecture
 
-> Active architecture reference, updated for the v38.1.0 "Nexus" candidate (Fedora 44 & 45).
+> Active architecture reference, updated for the v39.1.0 "Harmony" candidate (Fedora 45 / Plasma 6 first).
 > Physical GNOME, KDE, and screen-reader qualification remains separately documented as unverified.
 
 ## From observation to a verified change
@@ -276,10 +276,22 @@ python3 scripts/gen_tweaks_doc.py --check
 python3 scripts/bump_version.py --check
 ```
 
-`just verify` runs lint, type checking, architecture rules, catalog and version
-consistency checks, tests, and the configured coverage gate. Source and RPM
-packaging checks do not prove the application has been qualified in a physical
-GNOME or KDE session; record those checks separately.
+`scripts/verify_changes.py` selects invariant safety tests and affected areas
+for local runs and CI. `just verify-release` includes the maintained regression
+groups, architecture rules, catalog and version checks. See the
+[release checklist](docs/RELEASE_CHECKLIST.md) for optional checks and package evidence.
+
+## Harmony observations and revisions
+
+Overview and Health register with one DashboardController. Separate workers
+collect quick and slow readings. A generation check discards stale displays.
+AdaptiveHistory stores bounded local summaries for comparable periods and
+rejects gaps. No service is scheduled when the app is closed.
+
+Blueprint preserves content-addressed setup documents and records ordered
+revision identities separately. Restoring a historical version appends a
+revision. A new review binds to the current reference and revision, so a
+previously approved document cannot silently authorize a later revision.
 
 ## Wayfinder presentation and session activation
 

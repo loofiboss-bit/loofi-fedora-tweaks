@@ -72,16 +72,16 @@ reintroduced as an executable extension boundary.
 
 ## Testing Requirements
 
-Run tests before opening a PR:
+Activate your development environment and run `just verify`. Use
+`TEST_BASE=origin/master just verify-list` to preview a branch comparison.
+The default compares the working tree with HEAD, including untracked files.
+The same selector runs in CI. Add a regression for changed behavior and
+extend the area mapping when introducing a new workflow. Use `just lint`,
+`just typecheck` and `just validate-architecture` when their boundaries change.
 
-```bash
-just verify
-```
-
-Acceptance and release decisions use automated checks only. Human or manual
-desktop interaction is not required. Describe any surface that the automated
-checks do not cover as an evidence limitation, not as pending work or a release
-blocker.
+Before packaging use `just verify-release` and the
+[release checklist](docs/RELEASE_CHECKLIST.md). Full-suite, coverage and
+VM checks are optional. Report failed checks and gaps explicitly.
 
 Testing expectations:
 

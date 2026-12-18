@@ -4,7 +4,6 @@ from __future__ import annotations
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 from unittest.mock import patch
 
 from PyQt6.QtWidgets import QMessageBox
@@ -26,7 +25,9 @@ class _Signal:
 
 
 class _Page:
-    def __init__(self, store):
+    def __init__(self, store, setup_id):
+        self._selected_revision = None
+        self._selected_setup_id = setup_id
         self.store = store
         self.status = ""
         self.progress_id = ""
@@ -80,8 +81,9 @@ class SetupOrchestrationTests(unittest.TestCase):
         document = SetupDocument("Work", (app,), TweakProfile("Work", "kde", ()))
         with tempfile.TemporaryDirectory() as directory:
             store = SetupProgressStore(Path(directory) / "runs.json")
-            page = _Page(store)
-            with patch("core.tasks.setup_configurations.SetupProgressStore", return_value=store), \
+            page = _Page(store, document.digest)
+            with patch("core.tasks.setup_configurations.SetupLibrary.review_binding", return_value=""), \
+                    patch("core.tasks.setup_configurations.SetupProgressStore", return_value=store), \
                     patch("PyQt6.QtWidgets.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
                 _Harness()._prepare_setup_reviews(
                     page, document.digest, document,
@@ -105,8 +107,9 @@ class SetupOrchestrationTests(unittest.TestCase):
         discovery = DiscoverySnapshot(records=(record,))
         with tempfile.TemporaryDirectory() as directory:
             store = SetupProgressStore(Path(directory) / "runs.json")
-            page = _Page(store)
-            with patch("core.tasks.setup_configurations.SetupProgressStore", return_value=store), \
+            page = _Page(store, document.digest)
+            with patch("core.tasks.setup_configurations.SetupLibrary.review_binding", return_value=""), \
+                    patch("core.tasks.setup_configurations.SetupProgressStore", return_value=store), \
                     patch("PyQt6.QtWidgets.QInputDialog.getItem", side_effect=lambda _p, _t, _l, items, *_a: (items[0], True)):
                 _Harness()._prepare_setup_reviews(
                     page, document.digest, document,
@@ -120,6 +123,22 @@ class SetupOrchestrationTests(unittest.TestCase):
         self.assertEqual(action.item_id, app.identity)
         self.assertEqual(run["steps"][f"app:{app.identity}"]["status"], "not_started")
 
+    def test_stale_revision_cannot_resume_batch_even_when_content_matches(self):
+        app = SetupApplication("fedora", "demo", "demo", name="Demo")
+        document = SetupDocument("Work", (app,), TweakProfile("Work", "kde", ()))
+        with tempfile.TemporaryDirectory() as directory:
+            store = SetupProgressStore(Path(directory) / "runs.json")
+            progress_id = store.start(document.digest, document.digest, (f"app:{app.identity}",), review_binding="a" * 64)
+            page = _Page(store, document.digest)
+            with patch("core.tasks.setup_configurations.SetupProgressStore", return_value=store):
+                _Harness()._prepare_setup_reviews(
+                    page, document.digest, document, (InstalledInventory(), (), DiscoverySnapshot(), (), "kde"),
+                    continuation_progress_id=progress_id, review_binding="b" * 64,
+                )
+            self.assertIn("fresh review", page.status)
+            self.assertFalse(page.bundles)
+            self.assertEqual(store.list()[0]["review_binding"], "a" * 64)
+
     def test_target_mismatch_does_not_continue_the_active_batch(self):
         app = SetupApplication("flatpak", "org.example.App", "app/org.example.App/x86_64/stable", "office")
         document = SetupDocument("Work", (app,), TweakProfile("Work", "kde", ()))
@@ -129,7 +148,7 @@ class SetupOrchestrationTests(unittest.TestCase):
             progress_id = store.start(document.digest, document.digest, (step,),
                                       target_installations={app.identity: "work"})
             store.update(progress_id, step, "not_started")
-            page = _Page(store)
+            page = _Page(store, document.digest)
             harness = _Harness()
             with patch("core.tasks.setup_configurations.SetupProgressStore", return_value=store):
                 harness._prepare_setup_reviews(

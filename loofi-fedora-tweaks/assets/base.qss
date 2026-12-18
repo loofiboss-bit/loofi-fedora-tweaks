@@ -497,13 +497,12 @@ QFrame#definitionList,
 QFrame[componentCard="true"] {
     background-color: $color_surface;
     color: $color_text;
-    border: $border_width solid $color_border;
+    border: $border_width solid $color_surface_outline;
     border-radius: $radius_card;
 }
 
-QFrame#componentCard:hover,
-QFrame[componentCard="true"]:hover {
-    border-color: $color_accent;
+QWidget#hardwareReading[divider="true"] {
+    border-left: $border_width solid $color_surface_outline;
 }
 
 QFrame#clickableCard:hover,
@@ -544,6 +543,7 @@ QFrame#homeAttentionItem {
 }
 
 QLabel#cardTitle,
+QLabel#suggestionTitle,
 QLabel#noticeTitle,
 QLabel#definitionLabel {
     color: $color_text;

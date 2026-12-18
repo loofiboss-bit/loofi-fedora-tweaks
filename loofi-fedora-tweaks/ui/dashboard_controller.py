@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from time import monotonic
 
 from PyQt6.QtCore import QEvent, QObject, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QWidget
@@ -19,8 +20,10 @@ class _SampleWorker(QThread):
 
     def run(self):
         try:
-            if self.reset:
+            if self.reset and self.fast:
                 self.service.reset_baselines()
+            if self.reset and self.slow and not self.fast:
+                self.service.reset_periods()
             snapshot = self.service.collect(fast=self.fast, slow=self.slow)
             self.completed.emit(snapshot, self.generation)
         except (OSError, RuntimeError, ValueError, TypeError, KeyError, AttributeError) as exc:
@@ -35,9 +38,13 @@ class DashboardController(QObject):
 
     def __init__(self, parent=None, service=None):
         super().__init__(parent)
+        self._separate_slow = service is None
+        self._slow_worker = None
+        self._slow_reset = True
         if service is None:
+            from core.diagnostics.adaptive import AdaptiveHistory
             from services.system.dashboard import DashboardService
-            service = DashboardService()
+            service = DashboardService(adaptive_history=AdaptiveHistory())
         self.service = service
         self.latest_snapshot = None
         self._consumers: set[str] = set()
@@ -53,18 +60,19 @@ class DashboardController(QObject):
         self._worker = None
         self._pending_fast = False
         self._pending_slow = False
+        self._next_fast = self._next_slow = 0.0
         self.fast_timer = QTimer(self)
-        self.fast_timer.setInterval(2000)
+        self.fast_timer.setSingleShot(True)
         self.fast_timer.timeout.connect(lambda: self._request(True, False))
         self.slow_timer = QTimer(self)
-        self.slow_timer.setInterval(5000)
+        self.slow_timer.setSingleShot(True)
         self.slow_timer.timeout.connect(lambda: self._request(False, True))
         if isinstance(parent, QWidget):
             parent.installEventFilter(self)
 
     @property
     def busy(self) -> bool:
-        return self._worker is not None or (self._reference_reader is not None and self._reference_reader.busy)
+        return self._worker is not None or self._slow_worker is not None or (self._reference_reader is not None and self._reference_reader.busy)
 
     @property
     def active(self):
@@ -82,6 +90,8 @@ class DashboardController(QObject):
 
     def set_suspended(self, suspended: bool):
         was_active = self.active
+        if suspended:
+            self._slow_reset = True
         self._suspended = suspended
         self._update_activity(was_active)
 
@@ -90,14 +100,26 @@ class DashboardController(QObject):
             return
         self._generation += 1
         self._reset = True
+        # A quick page switch preserves comparable observations. The history
+        # independently rejects gaps and changes of power source or profile.
         self._pending_fast = self._pending_slow = False
         if self.active:
-            self.fast_timer.start()
-            self.slow_timer.start()
-            self._request(True, True)
+            # A stacked-widget handoff hides the old consumer before showing
+            # the new one. Preserve the deadlines instead of polling twice.
+            now = monotonic()
+            fast, slow = self._next_fast <= now, self._next_slow <= now
+            if not fast:
+                self._reset = False
+                self.fast_timer.start(max(1, round(1000 * (self._next_fast - now))))
+            if not slow:
+                self.slow_timer.start(max(1, round(1000 * (self._next_slow - now))))
+            if fast or slow:
+                self._request(fast, slow)
         else:
             self.fast_timer.stop()
             self.slow_timer.stop()
+            if self._suspended or self.latest_snapshot is None or self._worker or self._slow_worker:
+                self._next_fast = self._next_slow = 0.0
             if self._reference_reader is not None and self._reference_reader.busy:
                 self.invalidate_blueprint()
 
@@ -109,7 +131,6 @@ class DashboardController(QObject):
         return super().eventFilter(watched, event)
 
     def refresh(self):
-        self.invalidate_blueprint()
         self._request(True, True)
 
     def invalidate_blueprint(self):
@@ -170,6 +191,26 @@ class DashboardController(QObject):
     def _request(self, fast: bool, slow: bool):
         if not self.active:
             return
+        if fast:
+            self._next_fast = monotonic() + 2
+            self.fast_timer.start(2000)
+        if slow:
+            self._next_slow = monotonic() + 5
+            self.slow_timer.start(5000)
+        if self._separate_slow and slow:
+            if self._slow_worker is not None:
+                self._pending_slow = True
+            else:
+                reader = _SampleWorker(self.service, False, True, self._slow_reset, self._generation, self)
+                self._slow_worker = reader
+                self._slow_reset = False
+                reader.completed.connect(self._received)
+                reader.failed.connect(self._failed)
+                reader.finished.connect(self._slow_finished)
+                reader.start()
+            if not fast:
+                return
+            slow = False
         if self._worker is not None:
             self._pending_fast |= fast
             self._pending_slow |= slow
@@ -182,8 +223,20 @@ class DashboardController(QObject):
         worker.finished.connect(self._finished)
         worker.start()
 
+    def _slow_finished(self):
+        reader = self._slow_worker
+        self._slow_worker = None
+        if reader is not None:
+            reader.deleteLater()
+        if self._pending_slow:
+            self._pending_slow = False
+            self._request(False, True)
+        self._notify_stopped()
+
     def _received(self, snapshot, generation):
         if self.active and generation == self._generation:
+            if self._separate_slow and snapshot is not self.service.latest_snapshot:
+                return
             snapshot = self._with_reference(snapshot)
             self.latest_snapshot = snapshot
             self.snapshotReady.emit(snapshot)
@@ -197,8 +250,12 @@ class DashboardController(QObject):
         self._worker = None
         if worker is not None:
             worker.deleteLater()
-        fast, slow = self._pending_fast, self._pending_slow
-        self._pending_fast = self._pending_slow = False
+        fast = self._pending_fast
+        self._pending_fast = False
+        slow = False
+        if not self._separate_slow:
+            slow = self._pending_slow
+            self._pending_slow = False
         if fast or slow:
             self._request(fast, slow)
         self._notify_stopped()
@@ -212,6 +269,8 @@ class DashboardController(QObject):
         self.fast_timer.stop()
         self.slow_timer.stop()
         self._pending_fast = self._pending_slow = False
+        if self._slow_worker is not None:
+            self._slow_worker.requestInterruption()
         if self._worker is not None:
             self._worker.requestInterruption()
         else:
@@ -224,10 +283,11 @@ class DashboardController(QObject):
 
     def wait_for_stop(self, timeout_ms: int) -> bool:
         """Wait at most the supplied budget; retain live readers on timeout."""
-        from time import monotonic
         deadline = monotonic() + max(0, timeout_ms) / 1000
         worker = self._worker
         if worker is not None and not worker.wait(max(0, int(timeout_ms))):
+            return False
+        if self._slow_worker is not None and not self._slow_worker.wait(max(0, int((deadline - monotonic()) * 1000))):
             return False
         return self._reference_reader is None or self._reference_reader.wait(max(0, int((deadline - monotonic()) * 1000)))
 

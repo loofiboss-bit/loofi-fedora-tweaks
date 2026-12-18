@@ -137,7 +137,7 @@ class MainWindowShellMixin:
                 category = "Overview"
         category = visible_label(category)
         page_name = visible_label(page_name)
-        if route and route.plugin_id in {"utility_tune", "utility_install", "utility_update", "utility_fix"}:
+        if route and route.plugin_id in {"utility_tune", "utility_install", "utility_update", "utility_fix", "setup"}:
             category = page_name
         self._bc_category.setText(category)
         self._bc_page.setText(page_name)
@@ -178,7 +178,7 @@ class MainWindowShellMixin:
                 category = "Overview"
         category = visible_label(category)
         page_name = visible_label("Advanced" if route.id == "settings:application" else ("Activity" if route.id == "activity" else route.label))
-        if route.plugin_id in {"utility_tune", "utility_install", "utility_update", "utility_fix"}:
+        if route.plugin_id in {"utility_tune", "utility_install", "utility_update", "utility_fix", "setup"}:
             category = page_name
         self._bc_category.setText(category)
         self._bc_page.setText(page_name)

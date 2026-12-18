@@ -13,6 +13,10 @@ from ui.design import semantic_color
 
 _ICON_SIZES = {16, 20, 24, 32}
 _ICON_NAMES = (
+    "battery",
+    "blueprint",
+    "temperature",
+    "tweaks",
     "appearance-theme",
     "cleanup",
     "cpu-performance",
@@ -33,6 +37,7 @@ _ICON_NAMES = (
     "restart",
     "search",
     "security-shield",
+    "sidebar",
     "settings",
     "status-ok",
     "storage-disk",
@@ -88,7 +93,7 @@ _ICON_ALIASES: dict[str, str] = {
     "📸": "logs",
     "🔄": "update",
     "🔁": "restart",
-    "🔋": "hardware-performance",
+    "🔋": "battery",
     "🔍": "search",
     "🔔": "notifications",
     "🔗": "network-connectivity",
@@ -123,6 +128,8 @@ _ICON_GROUPS: dict[str, str] = {
     "install": "packages",
     "update": "packages",
     "hardware-performance": "hardware",
+    "battery": "hardware",
+    "temperature": "hardware",
     "cpu-performance": "hardware",
     "memory-ram": "hardware",
     "storage-disk": "hardware",
@@ -334,6 +341,7 @@ def _default_tint(icon_name: str) -> str:
     return semantic_color(_GROUP_ROLES.get(group, "text_muted"))
 
 
+@lru_cache(maxsize=256)
 def _tinted_icon(path: str, size: int, tint: str) -> QIcon | None:
     """Build a tinted icon pixmap from source path."""
     try:

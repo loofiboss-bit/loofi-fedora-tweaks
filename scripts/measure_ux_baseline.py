@@ -28,6 +28,8 @@ from time import perf_counter
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
+# A comparison child must prefer the isolated Git tree on PYTHONPATH.
+sys.path.append(str(ROOT / "loofi-fedora-tweaks"))
 
 
 def _percentile(values: list[float], percentile: float) -> float:
@@ -217,6 +219,21 @@ def _central_workflows(app, _profile):
             "flatpak_removal_review": removal, "rpm_removal_review_refresh": rpm_removal}
 
 
+def _global_search(samples: int) -> dict:
+    from core.navigation import GlobalSearchModel, NavigationContext
+    model = GlobalSearchModel(NavigationContext(capabilities=frozenset({"fedora", "desktop:kde", "dnf5"})))
+    phrases = ("open folders with one click", "reverse touchpad scrolling", "why is my battery draining?")
+    times = []
+    matches = {}
+    for index in range(samples):
+        phrase = phrases[index % len(phrases)]
+        started = perf_counter()
+        results = model.search(phrase)
+        times.append((perf_counter() - started) * 1000)
+        matches[phrase] = results[0].id if results else None
+    return {**_summary(times), "first_matches": matches}
+
+
 @patch("subprocess.Popen", side_effect=AssertionError("GUI fixtures must not start host processes"))
 @patch("subprocess.run", side_effect=AssertionError("GUI fixtures must not run host commands"))
 @patch("utils.settings.SettingsManager.instance")
@@ -312,6 +329,7 @@ def _measure_gui(rows: int, samples: int, _settings, _host_commands, _host_proce
             "measured_ms": {
                 "apps_catalog_construction": round(construction_ms, 2),
                 "overview_construction": round(overview_ms, 2),
+                "global_search": _global_search(samples),
                 "first_existing_page_open": first_open_ms,
                 "existing_page_navigation": _summary(navigation_ms),
                 "last_key_to_filtered_list": _summary(search_samples_ms),

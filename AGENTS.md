@@ -26,7 +26,8 @@ Prefer the `Justfile` as the primary command surface.
 - Coverage: `just test-coverage`
 - Lint: `just lint`
 - Typecheck: `just typecheck`
-- Full verification: `just verify`
+- Focused verification: `just verify` (see `just verify-list` for selected tests)
+- Candidate verification: `just verify-release` and `docs/RELEASE_CHECKLIST.md`
 - Build RPM: `just build-rpm`
 - Product catalog and active version checks: `just check-product-catalog`
 

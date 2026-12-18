@@ -34,13 +34,14 @@ class Card(QFrame):
         # treats the narrow size hint as a hard floor, creating empty scroll space.
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.body = QVBoxLayout(self)
-        self.body.setContentsMargins(14, 12, 14, 12)
-        self.body.setSpacing(10)
+        tokens = DesignTokens()
+        self.body.setContentsMargins(tokens.space_4, tokens.space_3, tokens.space_4, tokens.space_3)
+        self.body.setSpacing(tokens.space_2)
 
         self.title_label = QLabel(title)
         self.title_label.setObjectName("cardTitle")
         title_font = QFont(self.font())
-        title_font.setPointSizeF(max(10.0, title_font.pointSizeF()) * DesignTokens().typography.section_title_scale)
+        title_font.setPointSizeF(max(10.0, title_font.pointSizeF()) * tokens.typography.section_title_scale)
         title_font.setWeight(QFont.Weight.DemiBold)
         self.title_label.setFont(title_font)
         self.title_label.setWordWrap(True)

@@ -1,6 +1,11 @@
 # Screenshots
 
-Current Wayfinder captures live in `wayfinder/`. They use the real PyQt shell
+The current Harmony primary pages live in `control-center/`. Render them in an
+isolated Qt environment with `python3 scripts/capture_control_center_screenshots.py /tmp/harmony-captures`.
+The Fedora 45 / Plasma 6 profile, sensor values and installed apps are fixtures.
+The rendering report covers layout geometry and does not qualify desktop behavior.
+
+Older Wayfinder captures live in `wayfinder/`. They use the real PyQt shell
 with a fixed KDE fixture and isolated app settings; no desktop values change.
 
 ```bash

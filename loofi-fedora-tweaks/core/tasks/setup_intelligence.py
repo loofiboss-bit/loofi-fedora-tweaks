@@ -177,7 +177,7 @@ class SelectiveRestoreCandidate:
 
 
 def _app_label(app: SetupApplication) -> str:
-    return f"{app.source}:{app.installation}:{app.ref}"
+    return f"{app.source}:{app.installation}:{app.ref}" + (f" · {app.source_hint}" if app.source_hint else "")
 
 
 def compare_setups(
@@ -189,8 +189,11 @@ def compare_setups(
     """Compare two saved Blueprint configurations cleanly without host probes."""
     items: list[SetupDiffItem] = []
 
-    left_apps = {app.app_id: app for app in left.applications}
-    right_apps = {app.app_id: app for app in right.applications}
+    # Preserve distinct scopes when a template includes the same app more than once.
+    from collections import Counter
+    repeated = {key for doc in (left, right) for key, count in Counter(app.app_id for app in doc.applications).items() if count > 1}
+    left_apps = {f"{app.app_id}:{app.identity}" if app.app_id in repeated else app.app_id: app for app in left.applications}
+    right_apps = {f"{app.app_id}:{app.identity}" if app.app_id in repeated else app.app_id: app for app in right.applications}
     for app_id in sorted(set(left_apps) | set(right_apps)):
         l_app = left_apps.get(app_id)
         r_app = right_apps.get(app_id)
@@ -200,7 +203,7 @@ def compare_setups(
             items.append(SetupDiffItem("application", app_id, l_app.name or app_id, "removed", _app_label(l_app), ""))
         elif l_app is not None and r_app is not None:
             title = r_app.name or l_app.name or app_id
-            if l_app.source != r_app.source:
+            if l_app.source != r_app.source or l_app.source_hint != r_app.source_hint:
                 items.append(
                     SetupDiffItem(
                         "application",
@@ -209,7 +212,7 @@ def compare_setups(
                         "source_changed",
                         _app_label(l_app),
                         _app_label(r_app),
-                        f"Source changed ({l_app.source} -> {r_app.source})",
+                        f"Source changed ({_app_label(l_app)} -> {_app_label(r_app)})",
                     )
                 )
             elif l_app.installation != r_app.installation or l_app.ref != r_app.ref:
@@ -538,3 +541,104 @@ def build_selective_restore_plan(
                 )
             )
     return tuple(candidates)
+
+
+TOUCHPAD_SETTINGS = frozenset({
+    "kde-tap-to-click", "kde-touchpad-natural-scroll", "gnome-tap-to-click",
+    "gnome-touchpad-natural-scroll", "gnome-disable-while-typing", "gnome-click-method",
+})
+
+
+@dataclass(frozen=True)
+class AdaptationItem:
+    identity: str
+    title: str
+    category: str
+    details: str
+
+    @property
+    def selectable(self) -> bool:
+        return self.category in {"matching", "compatible"}
+
+
+def adaptation_items(document: SetupDocument, inventory: InstalledInventory, states: Sequence[TweakState],
+                     records: Sequence[Any], desktop: str, *, touchpads: int | None = None) -> tuple[AdaptationItem, ...]:
+    """Propose only supported, observed values. Local source choices are reviewed separately."""
+    from core.tasks.applications import ApplicationCatalog
+    from core.tasks.tweaks import BY_ID, allowed_value
+
+    counterparts = {item.package_id: item.metadata.get("rpm_counterparts", ())
+                    for item in ApplicationCatalog().all() if item.source == "flatpak"}
+    apps = {app.identity: app for app in document.applications}
+    observed = {state.tweak.id: state for state in states}
+    installed = {(item.source, item.app_id) for item in inventory.applications}
+    candidates: dict[tuple[str, str, str], set[str]] = {}
+    for record in records:
+        if record.source == "fedora":
+            key = ("fedora", record.package_id, "system")
+            source = record.metadata.get("repo_id")
+        else:
+            key = (record.source, record.metadata.get("ref", ""), record.metadata.get("installation", ""))
+            source = record.metadata.get("remote")
+        if source:
+            candidates.setdefault(key, set()).add(source)
+    result = []
+    comparison = compare_setup(document, document.digest, inventory, states, current_desktop=desktop)
+    for entry in comparison.entries:
+        category = "unknown"
+        details = entry.message
+        if entry.kind == "application":
+            app = apps[entry.identity]
+            sources = candidates.get((app.source, app.ref, app.installation), set())
+            if entry.status == "unavailable":
+                pass
+            elif _find_cross_source_conflict(app, installed, counterparts):
+                category, details = "conflict", "Another package format is already installed."
+            elif entry.status == "present":
+                category = "matching"
+            elif entry.status in {"other_installation", "needs_target"}:
+                category = "conflict"
+            elif not sources:
+                details = "No local source was confirmed. Check Sources before adapting."
+            elif len(sources) > 1 or (app.source_hint and app.source_hint not in sources):
+                category, details = "conflict", "Choose the local source during application review."
+            else:
+                category, details = "compatible", "Local source found. Installation requires separate review."
+            details = f"{app.source} · {app.installation} · {app.ref} — {details}"
+        else:
+            state = observed.get(entry.identity)
+            tweak = BY_ID.get(entry.identity)
+            if entry.status == "wrong_desktop":
+                category = "unsupported"
+            elif not tweak or tweak.privileged or tweak.system_wide:
+                category, details = "unsupported", "Not a supported personal setting."
+            elif entry.identity in TOUCHPAD_SETTINGS and not touchpads:
+                if touchpads == 0:
+                    category, details = "unsupported", "No touchpad detected on this computer."
+                else:
+                    details = "Touchpad availability could not be verified."
+            elif state is None or state.status != "ready" or not state.value:
+                details = details or "The current value could not be verified."
+            elif not allowed_value(tweak, entry.desired, state.choices or tweak.choices):
+                category, details = "unsupported", "The requested value is not available on this computer."
+            else:
+                category = "matching" if entry.status == "matches" else "compatible"
+                details = f"{entry.current} → {entry.desired}"
+        result.append(AdaptationItem(f"{entry.kind}:{entry.identity}", entry.title, category, details))
+    return tuple(result)
+
+
+def adapt_document(original: SetupDocument, name: str, items: Sequence[AdaptationItem],
+                   selected: set[str]) -> SetupDocument:
+    """Filter portable intent without carrying local commands, grants or review data."""
+    from dataclasses import replace
+    from core.tasks.setup_configurations import parse_setup, serialize_setup
+
+    if not selected or not selected.issubset({item.identity for item in items if item.selectable}):
+        raise ValueError("Select one or more verified items.")
+    apps = tuple(app for app in original.applications if f"application:{app.identity}" in selected)
+    settings = tuple(pair for pair in original.profile.settings if f"setting:{pair[0]}" in selected)
+    if len(apps) + len(settings) != len(selected):
+        raise ValueError("The original configuration changed. Compare again.")
+    variant = replace(original, name=name, applications=apps, profile=replace(original.profile, settings=settings))
+    return parse_setup(serialize_setup(variant))

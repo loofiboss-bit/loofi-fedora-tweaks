@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import time
 import tempfile
 from unittest.mock import patch
 from contextlib import ExitStack
@@ -32,9 +33,9 @@ def fixture_snapshot():
         MetricReading("network.send", "network", "Network send", 32768.0, "B/s", "ready", "/proc/net/dev", stamp),
         MetricReading("disk.read", "disk", "Disk read", 8388608.0, "B/s", "ready", "/proc/diskstats", stamp),
         MetricReading("disk.write", "disk", "Disk write", 1048576.0, "B/s", "ready", "/proc/diskstats", stamp),
-        MetricReading("temperature:cpu", "temperature", "CPU package", 52.0, "°C", "ready", "/sys/class/hwmon", stamp, high=85.0, critical=100.0),
+        MetricReading("temperature:cpu", "temperature", "CPU package", 52.0, "°C", "ready", "/sys/class/hwmon", stamp, high=85.0, critical=100.0, sensor_type="cpu"),
         MetricReading("battery:example", "battery", "Battery", 78.0, "%", "ready", "/sys/class/power_supply", stamp, detail="Discharging"),
-        MetricReading("battery:health", "battery", "Battery health", 93.0, "%", "ready", "/sys/class/power_supply", stamp),
+        MetricReading("battery:example.health", "battery", "Battery health", 93.0, "%", "ready", "/sys/class/power_supply", stamp),
     )
     maintenance = {
         "updates": {"status": "recorded", "detail": "System, Flatpak, and firmware observations", "sampled_at": stamp,
@@ -42,7 +43,7 @@ def fixture_snapshot():
         "health": {"status": "partial", "detail": "A saved check needs review", "sampled_at": stamp},
         "activity": {"status": "complete", "detail": "A desktop setting was independently verified", "sampled_at": stamp, "verified": True},
     }
-    return DashboardSnapshot(readings, {"hostname": "Example Fedora computer", "os": "Fedora Linux 44", "desktop": "KDE Plasma",
+    return DashboardSnapshot(readings, {"hostname": "Example Fedora computer", "os": "Fedora Linux 45", "desktop": "KDE Plasma",
                                         "deployment": "DNF5", "cpu": "Example 8-core processor", "kernel": "Example kernel"},
                              stamp, maintenance, (12.0, 30.0, 18.0, 40.0))
 
@@ -59,7 +60,7 @@ def capture(out: Path, scale: str, large_text: bool, installed_view: bool = Fals
     from ui.design import semantic_qcolor
     from core.platform.profile import DeploymentBackend, DesktopEnvironment, PlatformProfile, SessionType
     from core.navigation.routes import all_shell_routes
-    profile = PlatformProfile(os_id="fedora", fedora_version=44, variant_id="kde", variant_name="Fedora KDE",
+    profile = PlatformProfile(os_id="fedora", fedora_version=45, variant_id="kde", variant_name="Fedora KDE",
                               architecture="x86_64", desktop=DesktopEnvironment.KDE, session_type=SessionType.WAYLAND,
                               deployment_backend=DeploymentBackend.DNF5, is_atomic=False, reboot_pending=False, package_manager_command="dnf5")
     with ExitStack() as scope:
@@ -83,7 +84,7 @@ def capture(out: Path, scale: str, large_text: bool, installed_view: bool = Fals
         scope.enter_context(patch("utils.storage.StorageManager.list_mounts", return_value=[]))
         for fact, value in {
             "get_hostname": "Example Fedora computer", "get_kernel_version": "Example kernel",
-            "get_fedora_release": "Fedora Linux 44", "get_cpu_model": "Example 8-core processor",
+            "get_fedora_release": "Fedora Linux 45", "get_cpu_model": "Example 8-core processor",
             "get_ram_usage": "6.6 GiB / 16.0 GiB", "get_disk_usage": "190.0 GiB / 500.0 GiB",
             "get_uptime": "2 hours", "get_battery_status": "78% (discharging)",
         }.items():
@@ -100,6 +101,9 @@ def capture(out: Path, scale: str, large_text: bool, installed_view: bool = Fals
         PluginRegistry.reset()
         SettingsManager._reset_instance()
         sample = fixture_snapshot()
+        from ui.fix_workflow import FixWorkflowPage
+        clock = scope.enter_context(patch("ui.fix_workflow.time", wraps=time))
+        clock.time.return_value = sample.collected_at
         from services.software.installed_applications import InstalledApplication, InstalledInventory
         installed = InstalledInventory(applications=(
             InstalledApplication("Example browser", "org.example.Browser", "flatpak", "user", "app/org.example.Browser/x86_64/stable", "1.0", "120 MB"),
@@ -123,7 +127,7 @@ def capture(out: Path, scale: str, large_text: bool, installed_view: bool = Fals
         window.show()
         out.mkdir(parents=True, exist_ok=True)
         results = []
-        candidates = ["overview", "tweaks", "apps", "updates", "health", "activity", "settings"]
+        candidates = ["overview", "tweaks", "apps", "updates", "health", "setup", "activity", "settings"]
         for shell_route in all_shell_routes():
             if shell_route.advanced:
                 candidates.extend((shell_route.default_route_id, *shell_route.route_ids))
@@ -165,6 +169,11 @@ def capture(out: Path, scale: str, large_text: bool, installed_view: bool = Fals
                                 readings = tuple(replace(item, sampled_at=sample.collected_at + step * 2,
                                                          value=(item.value * (0.8 + step % 5 * 0.08) if item.group in {"cpu", "network", "disk"} and item.value is not None else item.value)) for item in sample.metrics)
                                 overview.set_snapshot(replace(sample, metrics=readings, collected_at=sample.collected_at + step * 2))
+                        if route == "health":
+                            health = window.findChild(FixWorkflowPage)
+                            assert health is not None and health._dashboard is window._dashboard_controller
+                            assert health._dashboard is not None and health.observations.isVisible()
+                            health._show_observations(sample)
                         if route == "tweaks":
                             page = window.findChild(TweaksPage)
                             appearance_choices = {
