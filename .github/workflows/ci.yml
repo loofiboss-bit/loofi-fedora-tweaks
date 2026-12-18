@@ -91,6 +91,7 @@ jobs:
       - run: python3 scripts/check_stabilization_rules.py
       - run: PYTHONPATH=loofi-fedora-tweaks python3 scripts/validate_architecture.py
 
+  # Let DNF switch mirrors when a transfer stays below 64 KiB/s for 15 seconds.
   fedora_review:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -108,7 +109,7 @@ jobs:
             fedora:44 \
             /bin/bash -lc '
               set -euo pipefail
-              dnf install -y --setopt=install_weak_deps=False \
+              dnf install -y --setopt=minrate=65536 --setopt=timeout=15 --setopt=max_parallel_downloads=8 --setopt=install_weak_deps=False \
                 --disablerepo=fedora-cisco-openh264 \
                 git rpm-build python3 python3-devel python3-defusedxml desktop-file-utils \
                 libappstream-glib systemd-rpm-macros fedora-review mock
@@ -141,12 +142,12 @@ jobs:
             fedora:45 \
             /bin/bash -lc '
               set -euo pipefail
-              dnf install -y --setopt=install_weak_deps=False \
+              dnf install -y --setopt=minrate=65536 --setopt=timeout=15 --setopt=max_parallel_downloads=8 --setopt=install_weak_deps=False \
                 --disablerepo=fedora-cisco-openh264 \
                 git rpm-build python3 python3-devel python3-defusedxml desktop-file-utils \
                 libappstream-glib systemd-rpm-macros util-linux
               bash scripts/build_rpm.sh
-              dnf install -y util-linux ./rpmbuild/RPMS/noarch/*.rpm
+              dnf install -y --setopt=minrate=65536 --setopt=timeout=15 --setopt=max_parallel_downloads=8 util-linux ./rpmbuild/RPMS/noarch/*.rpm
               useradd --create-home --shell /bin/bash smoke
               su -s /bin/bash smoke -c "loofi-fedora-tweaks --version"
               su -s /bin/bash smoke -c "loofi-fedora-tweaks --cli --version"
