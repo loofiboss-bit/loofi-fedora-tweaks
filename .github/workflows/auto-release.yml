@@ -185,6 +185,7 @@ jobs:
       - run: python3 scripts/check_stabilization_rules.py
       - run: PYTHONPATH=loofi-fedora-tweaks python3 scripts/validate_architecture.py
 
+  # Let DNF switch mirrors when a transfer stays below 64 KiB/s for 15 seconds.
   fedora_review:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -214,7 +215,7 @@ jobs:
             fedora:44 \
             /bin/bash -lc '
               set -euo pipefail
-              dnf install -y --setopt=install_weak_deps=False \
+              dnf install -y --setopt=minrate=65536 --setopt=timeout=15 --setopt=max_parallel_downloads=8 --setopt=install_weak_deps=False \
                 --disablerepo=fedora-cisco-openh264 \
                 python3 fedora-review mock
               useradd --create-home reviewer
@@ -336,12 +337,12 @@ jobs:
       needs.validate.outputs.should_release == 'true'
     steps:
       - name: Bootstrap Git for checkout
-        run: dnf install -y git
+        run: dnf install -y --setopt=minrate=65536 --setopt=timeout=15 --setopt=max_parallel_downloads=8 git
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Install build deps
-        run: dnf install -y rpm-build python3 python3-devel python3-defusedxml desktop-file-utils libappstream-glib systemd-rpm-macros
+        run: dnf install -y --setopt=minrate=65536 --setopt=timeout=15 --setopt=max_parallel_downloads=8 rpm-build python3 python3-devel python3-defusedxml desktop-file-utils libappstream-glib systemd-rpm-macros
       - name: Build RPM
         run: bash scripts/build_rpm.sh
       - name: Build commit-bound SRPM
@@ -362,7 +363,7 @@ jobs:
   rpm_smoke_test:
     runs-on: ubuntu-latest
     container: fedora:45
-    timeout-minutes: 10
+    timeout-minutes: 30
     needs: [build, fedora_review]
     if: |
       !cancelled() &&
@@ -379,7 +380,7 @@ jobs:
           path: rpm-install
       - name: Install RPM
         run: |
-          dnf install -y util-linux ./rpm-install/*.rpm
+          dnf install -y --setopt=minrate=65536 --setopt=timeout=15 --setopt=max_parallel_downloads=8 util-linux ./rpm-install/*.rpm
           useradd --create-home --shell /bin/bash smoke
       - name: Smoke test — verify binary exists
         run: |
@@ -503,7 +504,7 @@ jobs:
       [validate, build, rpm_smoke_test, auto_tag, build_sdist]
     steps:
       - name: Install release deps
-        run: dnf install -y git python3 curl
+        run: dnf install -y --setopt=minrate=65536 --setopt=timeout=15 --setopt=max_parallel_downloads=8 git python3 curl
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -648,7 +649,7 @@ jobs:
     steps:
       - name: Install dependencies
         run: |
-          dnf install -y git rpm-build python3 curl copr-cli dnf5-plugins
+          dnf install -y --setopt=minrate=65536 --setopt=timeout=15 --setopt=max_parallel_downloads=8 git rpm-build python3 curl copr-cli dnf5-plugins
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -787,7 +788,7 @@ jobs:
           dnf copr enable -y "${COPR_OWNER}/${COPR_PROJECT}"
           INSTALLED=0
           for attempt in $(seq 1 60); do
-            if dnf --refresh install -y "${COPR_PACKAGE}-${VER}"; then
+            if dnf --refresh install -y --setopt=minrate=65536 --setopt=timeout=15 --setopt=max_parallel_downloads=8 "${COPR_PACKAGE}-${VER}"; then
               INSTALLED=1
               break
             fi
