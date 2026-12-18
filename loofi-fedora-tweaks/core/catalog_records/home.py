@@ -84,18 +84,18 @@ RECORDS["destination"]["default_route_id"] = "overview"
 RECORDS["destination"]["route_ids"] = ("overview", "atlas_dashboard")
 
 RECORDS["plugins"] += ({
-    "id": "setup", "name": "My Fedora configuration",
-    "description": "Save, compare, and apply selected Fedora applications and desktop settings.",
-    "icon": "settings", "destination_id": "home",
+    "id": "setup", "name": "Blueprint",
+    "description": "Keep a portable copy of your apps and settings. Compare it with this computer before applying changes.",
+    "icon": "blueprint", "destination_id": "home",
     "module": "ui.setup_configurations", "class_name": "SetupConfigurationsPlugin",
     "component": "core", "visibility": "standard", "compat": {},
     "category": "System", "badge": "", "order": 10,
 },)
 RECORDS["routes"] += ({
-    "id": "setup", "label": "My Fedora configuration", "plugin_id": "setup",
-    "category": "System", "icon": "settings",
-    "description": "Save, compare, and apply selected Fedora applications and desktop settings.",
-    "aliases": ("my setup", "workstation setup", "transfer setup"),
+    "id": "setup", "label": "Blueprint", "plugin_id": "setup",
+    "category": "System", "icon": "blueprint",
+    "description": "Keep a portable copy of your apps and settings. Compare it with this computer before applying changes.",
+    "aliases": ("My Fedora configuration", "my setup", "workstation setup", "transfer setup"),
     "keywords": ("setup", "applications", "desktop settings", "import", "export", "installation"),
     "risk": "none", "visibility": "beginner", "subroute": "",
 },)
@@ -106,8 +106,8 @@ RECORDS["placements"] += ({
     "discoverable": True,
 },)
 RECORDS["sections"] += ({
-    "id": "setups", "destination_id": "home", "label": "My setup",
-    "icon": "settings", "order": 5, "default_route_id": "setup",
+    "id": "setups", "destination_id": "home", "label": "Blueprint",
+    "icon": "blueprint", "order": 5, "default_route_id": "setup",
     "description": "Portable application and desktop settings collections.",
 },)
 RECORDS["destination"]["route_ids"] = (*RECORDS["destination"]["route_ids"], "setup")

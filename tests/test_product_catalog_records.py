@@ -11,10 +11,10 @@ from core.product_catalog import CATALOG_DATA, catalog_entry, catalog_routes
 
 
 _CONTROL_CENTER_PROJECTION_HASHES = {
-    "plugins": "6e8074e7430b27a1249fb46181b9a3f0fc2f2e190b1a8dcd3d93cc28710115e1",
-    "routes": "7d3f231ff3e6d1fa3a51b45fc6227ad6fece7aaeb7d8931ee9d4666209a56e70",
+    "plugins": "e45decc8ea215f872cadb25cb18089b6d55be87723c9aa480e113991bd27ea7b",
+    "routes": "9084bd2530041e941d243b78a53d126be0761860b39a52925c581e4ec4ec31ea",
     "placements": "fe2beae733554d45426326feeab0a337df4a7b544e214fa02a9b9d5c674fed69",
-    "sections": "768112e0887eff728e02ac306a2ebf0495996e2b6565ba76177c05b3eab39f93",
+    "sections": "77c420e9591e03ad246570bdca4b5a2ae835b89ca3a20f9edb4eb1a89fd1ecea",
     "destinations": "7b3ece4a4d2f5d4b6c325424090a0afcfa3980fa9de753d75475656cd7aa5901",
 }
 _CONTROL_CENTER_ROUTE_ORDER_HASH = "669b82b9c80c80be0b8cc6f5e481cad61e165482dfc50a4e0fcacbaec26e75d9"

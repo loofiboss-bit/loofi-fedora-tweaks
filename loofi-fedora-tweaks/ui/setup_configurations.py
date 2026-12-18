@@ -16,12 +16,12 @@ from core.plugins.interface import PluginInterface
 from core.plugins.metadata import PluginMetadata
 from core.product_catalog import plugin_metadata_for_module
 from core.tasks.setup_configurations import (
-    SetupApplication, SetupDocument, SetupLibrary, SetupProgressStore, parse_setup, serialize_setup, setup_app_from_installed,
+    SetupApplication, SetupDocument, SetupLibrary, SetupProgressStore, SetupRevision, parse_setup, serialize_setup, setup_app_from_installed,
 )
 from core.tasks.tweak_profiles import TweakProfile
 from core.tasks.tweaks import TweakState
 from services.software.installed_applications import InstalledApplication, InstalledInventory
-from ui.components import Card
+from ui.components import Card, PrimaryButton, QuietButton
 
 
 def setup_setting_status(status: str) -> str:
@@ -37,6 +37,7 @@ class SetupConfigurationsPage(QWidget):
     refreshRequested = pyqtSignal()
     routeRequested = pyqtSignal(str, object)
     compareRequested = pyqtSignal(str)
+    adaptRequested = pyqtSignal(str)
     applyRequested = pyqtSignal(str)
     settingsReviewRequested = pyqtSignal(str, object)
     importRequested = pyqtSignal(object)
@@ -47,21 +48,17 @@ class SetupConfigurationsPage(QWidget):
         super().__init__(parent)
         self.owns_scroll = True
         self.setObjectName("setupConfigurationsPage")
-        self.setAccessibleName(self.tr("My Fedora configuration"))
+        self.setAccessibleName(self.tr("Blueprint"))
         root = QVBoxLayout(self)
-        title = QLabel(self.tr("My Fedora configuration"))
-        title.setObjectName("pageTitle")
-        root.addWidget(title)
-        description = QLabel(self.tr("Save apps and supported settings, compare them with this computer, and review each change."))
-        description.setWordWrap(True)
-        root.addWidget(description)
+        root.setContentsMargins(16, 8, 16, 16)
+        root.setSpacing(10)
         top = QHBoxLayout()
-        self.back_button = QPushButton(self.tr("Overview"))
+        self.back_button = QuietButton(self.tr("Overview"))
         self.back_button.setAccessibleName(self.tr("Return to Overview"))
         self.back_button.setToolTip(self.tr("Return to Overview"))
         self.back_button.clicked.connect(lambda: self._navigate("overview"))
         top.addWidget(self.back_button)
-        self.refresh_button = QPushButton(self.tr("Read computer"))
+        self.refresh_button = PrimaryButton(self.tr("Read computer"))
         self.refresh_button.setAccessibleName(self.tr("Read this computer"))
         self.refresh_button.setToolTip(self.tr("Read installed apps and supported settings on this computer"))
         self.refresh_button.clicked.connect(self.refreshRequested.emit)
@@ -77,11 +74,12 @@ class SetupConfigurationsPage(QWidget):
         top.addWidget(self.sources_button)
         top.addStretch(1)
         root.addLayout(top)
-        self.status = QLabel(self.tr("Read the computer before creating or comparing a configuration."))
+        self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         self.status.setObjectName("setupConfigurationStatus")
         root.addWidget(self.status)
+        self.status.hide()
 
         self.setup_picker = QComboBox()
         self.setup_picker.setAccessibleName(self.tr("Saved Fedora configurations"))
@@ -98,7 +96,7 @@ class SetupConfigurationsPage(QWidget):
         self.compare_button.setToolTip(self.tr("Compare with this computer"))
         self.compare_button.clicked.connect(self._compare)
         actions.addWidget(self.compare_button)
-        self.apply_button = QPushButton(self.tr("Review setup"))
+        self.apply_button = PrimaryButton(self.tr("Review setup"))
         self.apply_button.setAccessibleName(self.tr("Review and apply"))
         self.apply_button.setToolTip(self.tr("Review and apply"))
         self.apply_button.clicked.connect(self._apply)
@@ -123,12 +121,18 @@ class SetupConfigurationsPage(QWidget):
         self.reference_button.setToolTip(self.tr("Mark this configuration as your active drift reference"))
         self.reference_button.clicked.connect(self._set_as_reference)
         intel_actions.addWidget(self.reference_button)
-        self.diff_saved_button = QPushButton(self.tr("Diff saved…"))
+        self.diff_saved_button = QPushButton(self.tr("Compare saved…"))
         self.diff_saved_button.setObjectName("setupDiffSavedButton")
         self.diff_saved_button.setAccessibleName(self.tr("Compare two saved configurations"))
         self.diff_saved_button.setToolTip(self.tr("Compare this saved configuration with another saved configuration"))
         self.diff_saved_button.clicked.connect(self._diff_saved_configurations)
         intel_actions.addWidget(self.diff_saved_button)
+        self.adapt_button = QPushButton(self.tr("Adapt to this computer…"))
+        self.adapt_button.clicked.connect(lambda: self.adaptRequested.emit(self._selected_setup_id))
+        intel_actions.addWidget(self.adapt_button)
+        self.history_button = QPushButton(self.tr("History…"))
+        self.history_button.clicked.connect(self._variant_history)
+        intel_actions.addWidget(self.history_button)
         intel_actions.addStretch(1)
         root.addLayout(intel_actions)
 
@@ -141,6 +145,17 @@ class SetupConfigurationsPage(QWidget):
         self.comparison_card.hide()
         root.addWidget(self.comparison_card)
 
+        self.introduction = Card(self.tr("Create your first Blueprint"),
+                                 self.tr("Read this computer to choose the apps and settings to keep, or import a portable JSON file."))
+        for heading, text in (
+            (self.tr("Save"), self.tr("Choose what belongs in your configuration. Your files and passwords stay private.")),
+            (self.tr("Adapt"), self.tr("Save a variant for another computer while keeping the original.")),
+            (self.tr("Review"), self.tr("Compare changes and approve each system operation before it runs.")),
+        ):
+            line = QLabel(heading + "  ·  " + text)
+            line.setWordWrap(True)
+            self.introduction.add_widget(line)
+        root.addWidget(self.introduction)
         self.tabs = QTabWidget()
         root.addWidget(self.tabs, 1)
         self.app_search = QLineEdit()
@@ -177,14 +192,19 @@ class SetupConfigurationsPage(QWidget):
         self.setup_name.setPlaceholderText(self.tr("For example: Work or Creative"))
         self.setup_name.setAccessibleName(self.tr("Configuration name"))
         create.addWidget(self.setup_name, 1)
-        self.create_button = QPushButton(self.tr("Save selected items"))
+        self.create_button = PrimaryButton(self.tr("Save selected items"))
         self.create_button.clicked.connect(self._create)
         create.addWidget(self.create_button)
         root.addLayout(create)
+        root.addStretch()
+        self._show_editor(False)
         self._inventory = InstalledInventory()
         self._states: dict[str, TweakState] = {}
         self._documents: dict[str, SetupDocument] = {}
         self._selected_setup_id = ""
+        self._selected_revision: SetupRevision | None = None
+        self._heads: dict[int, SetupRevision] = {}
+        self._protected_ids: set[str] = set()
         self._pending_profile: TweakProfile | None = None
         self._pending_app: SetupApplication | None = None
         self._desktop_id = ""
@@ -198,7 +218,7 @@ class SetupConfigurationsPage(QWidget):
 
     def reload_setup_library(self) -> None:
         try:
-            self.set_setups(SetupLibrary().list())
+            self.set_setups(*SetupLibrary().snapshot())
         except (OSError, ValueError) as exc:
             self.set_setups(())
             self.set_status(self.tr("The local configuration library could not be read. It was left unchanged. %1")
@@ -245,10 +265,12 @@ class SetupConfigurationsPage(QWidget):
             if library.get_active_reference() == setup_id:
                 library.set_active_reference(None)
                 self._refresh_reference_button()
+                self._refresh_progress_status()
                 self.set_status(self.tr("Reference cleared. Automatic comparisons are off."))
                 return
             library.set_active_reference(setup_id)
             self._refresh_reference_button()
+            self._refresh_progress_status()
             doc = self._documents.get(setup_id)
             name = doc.name if doc is not None else setup_id[:12]
             self.set_status(self.tr("Active drift reference set to %1.").replace("%1", name))
@@ -295,6 +317,101 @@ class SetupConfigurationsPage(QWidget):
                 lines.append(f"[{item.change}] {item.kind} {item.title}: {item.left_value} -> {item.right_value}")
         self.comparison_summary_label.setText("\n".join(lines))
         self.comparison_card.show()
+
+    def show_adaptation(self, original: SetupDocument, items: tuple[Any, ...]) -> None:
+        from core.tasks.setup_intelligence import adapt_document
+        from ui.tweak_profiles import ProfileSelectionDialog
+
+        previous = self._selected_revision
+        current = self._documents[self._selected_setup_id]
+        rows = [(item.identity, f"{item.title} · {item.category}\n{item.details}", item.selectable) for item in items]
+        dialog = ProfileSelectionDialog(
+            self.tr("Adapt to this computer"),
+            self.tr("Keep compatible items in a local variant. Saving leaves your reference and computer unchanged."),
+            rows, self, accept_label=self.tr("Save revision") if previous else self.tr("Save variant"), require_selection=True,
+        )
+        dialog.entries.setAccessibleName(self.tr("Compatible apps and settings"))
+        name = QLineEdit(current.name if previous else original.name[:120] + self.tr(" · Local"))
+        name.setAccessibleName(self.tr("Variant name"))
+        name.setMaxLength(128)
+        layout = dialog.layout()
+        if isinstance(layout, QVBoxLayout):
+            layout.insertWidget(1, name)
+        if previous:
+            included = {f"application:{app.identity}" for app in current.applications}
+            included.update(f"setting:{key}" for key, _value in current.profile.settings)
+            for index, item in enumerate(items):
+                if item.selectable and item.identity not in included:
+                    entry = dialog.entries.item(index)
+                    if entry is not None:
+                        entry.setCheckState(Qt.CheckState.Unchecked)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            self.set_status(self.tr("Adaptation cancelled. Nothing was saved."))
+            return
+        try:
+            document = adapt_document(original, name.text().strip(), items, set(dialog.selected_ids()))
+            head = SetupLibrary().save_revision(original.digest, document, previous=previous)
+            self._select_revision(head)
+            self.set_status(self.tr("No changes to save.") if head == previous else self.tr("Variant saved. Review before applying."))
+        except (OSError, ValueError) as exc:
+            self.set_status(str(exc))
+
+    def _select_revision(self, head: SetupRevision) -> None:
+        self._selected_revision = head
+        self.reload_setup_library()
+
+    def _variant_history(self) -> None:
+        from core.tasks.setup_intelligence import compare_setups
+
+        head = self._selected_revision
+        if not head:
+            return
+        try:
+            library = SetupLibrary()
+            library.review_binding(head.setup_id, head)
+            revisions = library.revisions(head.variant_id)
+            dialog = QDialog(self)
+            dialog.setWindowTitle(self.tr("Variant history"))
+            layout = QVBoxLayout(dialog)
+            picker = QComboBox()
+            picker.setAccessibleName(self.tr("Saved revisions"))
+            numbers = {row.revision_id: row.number for row in revisions}
+            for row in revisions:
+                stamp = datetime.fromtimestamp(row.created_at).strftime("%Y-%m-%d %H:%M")
+                label = f"#{row.number} · {stamp} · {self._documents[row.setup_id].name}"
+                if row.restored_from:
+                    label += self.tr(" · restored from #%1").replace("%1", str(numbers[row.restored_from]))
+                picker.addItem(label)
+            layout.addWidget(picker)
+            from PyQt6.QtWidgets import QPlainTextEdit
+            details = QPlainTextEdit()
+            details.setReadOnly(True)
+            details.setAccessibleName(self.tr("Changes from the current revision"))
+            layout.addWidget(details)
+            layout.addWidget(QLabel(self.tr("Restore saves a new revision. It leaves the computer and reference unchanged.")))
+            buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel)
+            restore = buttons.addButton(self.tr("Restore as new revision"), QDialogButtonBox.ButtonRole.AcceptRole)
+            buttons.accepted.connect(dialog.accept)
+            buttons.rejected.connect(dialog.reject)
+            layout.addWidget(buttons)
+
+            def preview(index: int) -> None:
+                source = revisions[index]
+                diff = compare_setups(head.setup_id, self._documents[head.setup_id], source.setup_id, self._documents[source.setup_id])
+                changes = [f"[{item.change}] {item.title} · {item.left_value} → {item.right_value}"
+                           for item in diff.items if item.change != "unchanged"]
+                details.setPlainText("\n".join(changes) or self.tr("Apps and settings match the current revision."))
+                if restore is not None:
+                    restore.setEnabled(source.setup_id != head.setup_id)
+
+            picker.currentIndexChanged.connect(preview)
+            picker.setCurrentIndex(len(revisions) - 1)
+            preview(picker.currentIndex())
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                self._select_revision(library.restore_revision(head, revisions[picker.currentIndex()]))
+                self.set_status(self.tr("Revision restored to your library. Review before applying."))
+        except (OSError, ValueError, KeyError) as exc:
+            self.set_status(str(exc))
 
     def _import_file(self):
         filename, _filter = QFileDialog.getOpenFileName(self, self.tr("Import configuration"), "", self.tr("JSON files (*.json)"))
@@ -385,7 +502,7 @@ class SetupConfigurationsPage(QWidget):
         from core.tasks.setup_configurations import SetupLibrary
         try:
             SetupLibrary().remove(self._selected_setup_id)
-            self.set_setups(SetupLibrary().list())
+            self.set_setups(*SetupLibrary().snapshot())
             self.set_status(self.tr("Saved configuration removed."))
         except (OSError, ValueError) as exc:
             self.set_status(str(exc))
@@ -450,7 +567,14 @@ class SetupConfigurationsPage(QWidget):
         from core.tasks.tweaks import _profile_desktop
         self._desktop_id = _profile_desktop(profile)
 
+    def _show_editor(self, visible: bool) -> None:
+        self.tabs.setVisible(visible)
+        self.create_button.setVisible(visible)
+        self.setup_name.setVisible(visible)
+        self.introduction.setVisible(not visible and self.setup_picker.count() <= 1)
+
     def set_inventory(self, inventory: InstalledInventory, states: tuple[TweakState, ...]) -> None:
+        self._show_editor(True)
         self._inventory = inventory
         previous_apps = {self.app_model.item(row, 0).data(Qt.ItemDataRole.UserRole).identity
                          for row in range(self.app_model.rowCount())
@@ -487,29 +611,56 @@ class SetupConfigurationsPage(QWidget):
         self.set_status(app_details + " " + self.tr("Choose items to save, or select a setup to compare."))
         self._refresh_progress_status()
 
-    def set_setups(self, setups: tuple[tuple[str, SetupDocument], ...]) -> None:
+    def set_setups(self, setups: tuple[tuple[str, SetupDocument], ...],
+                   revisions: tuple[SetupRevision, ...] = (), active: str = "") -> None:
         previous = self._selected_setup_id
         self._documents = dict(setups)
         self.setup_picker.blockSignals(True)
         self.setup_picker.clear()
         self.setup_picker.addItem(self.tr("Choose a saved configuration"), "")
+        self._heads.clear()
+        heads = {row.variant_id: row for row in revisions}
+        originals = {row.original_id for row in revisions}
+        self._protected_ids = {row.setup_id for row in revisions} | originals
+        historical = self._protected_ids - originals - {active}
         for identifier, document in setups:
-            self.setup_picker.addItem(document.name, identifier)
+            if identifier not in historical:
+                self.setup_picker.addItem(document.name, identifier)
         index = self.setup_picker.findData(previous)
+        for head in heads.values():
+            if head.setup_id not in self._documents:
+                continue
+            position = self.setup_picker.count()
+            self._heads[position] = head
+            label = self.tr("%1 · revision %2").replace("%1", self._documents[head.setup_id].name).replace("%2", str(head.number))
+            self.setup_picker.addItem(label, head.setup_id)
+            if self._selected_revision and head.variant_id == self._selected_revision.variant_id:
+                index = position
+        self.setup_picker.setVisible(bool(setups))
+        self.introduction.setVisible(not setups and self.tabs.isHidden())
         self.setup_picker.setCurrentIndex(index if index >= 0 else 0)
         self.setup_picker.blockSignals(False)
         self._setup_changed()
-        self._refresh_progress_status()
 
     def _setup_changed(self, _index: int = -1) -> None:
-        if self._selected_setup_id != self.setup_picker.currentData():
+        if (self._selected_setup_id != self.setup_picker.currentData()
+                or self._selected_revision != self._heads.get(self.setup_picker.currentIndex())):
             self.comparison_card.hide()
         self._selected_setup_id = str(self.setup_picker.currentData() or "")
+        self._selected_revision = self._heads.get(self.setup_picker.currentIndex())
+        self.adapt_button.setText(self.tr("Edit variant…") if self._selected_revision else self.tr("Adapt to this computer…"))
+        self.adapt_button.setEnabled(bool(self._selected_setup_id))
+        self.history_button.setEnabled(bool(self._selected_revision))
         selected = bool(self._selected_setup_id)
+        for button in (self.compare_button, self.apply_button, self.export_button, self.reference_button, self.adapt_button):
+            button.setVisible(selected)
+        self.history_button.setVisible(self._selected_revision is not None)
+        self.remove_button.setVisible(selected and self._selected_setup_id not in self._protected_ids)
+        self.diff_saved_button.setVisible(selected and len(self._documents) > 1)
         self.compare_button.setEnabled(selected)
         self.apply_button.setEnabled(selected)
         self.export_button.setEnabled(selected)
-        self.remove_button.setEnabled(selected)
+        self.remove_button.setEnabled(selected and self._selected_setup_id not in self._protected_ids)
         self._refresh_reference_button()
         self._refresh_progress_status()
 
@@ -526,14 +677,19 @@ class SetupConfigurationsPage(QWidget):
         self.reference_button.setToolTip(label if active else self.tr("Mark this configuration as your active drift reference"))
 
     def _refresh_progress_status(self) -> None:
+        self.progress_status.show()
         try:
             self._progress_records = SetupProgressStore().list()
+            binding = (SetupLibrary().review_binding(self._selected_setup_id, self._selected_revision)
+                       if self._selected_setup_id and self._progress_records else "")
         except (OSError, ValueError) as exc:
             self.progress_status.setText(self.tr("Saved setup progress is unavailable: %1").replace("%1", str(exc)))
             return
-        records = [record for record in self._progress_records if record.get("setup_id") == self._selected_setup_id]
+        records = [record for record in self._progress_records if record.get("setup_id") == self._selected_setup_id
+                   and record.get("review_binding", "") == binding]
         if not records:
-            self.progress_status.setText(self.tr("No saved application steps for this configuration."))
+            self.progress_status.clear()
+            self.progress_status.hide()
             return
         latest = max(records, key=lambda record: float(record.get("started_at", 0)))
         counts: dict[str, int] = {}
@@ -737,6 +893,7 @@ class SetupConfigurationsPage(QWidget):
 
     def set_status(self, message: str) -> None:
         self.status.setText(str(message))
+        self.status.setVisible(bool(message))
 
     def set_profile_notice(self, message: str, error: bool = False) -> None:
         self.set_status(message)
@@ -749,6 +906,7 @@ class SetupConfigurationsPage(QWidget):
             try:
                 installed = InstalledApplication(**payload)
                 self._pending_app = setup_app_from_installed(installed)
+                self._show_editor(True)
                 self.setup_name.setFocus()
                 self.set_status(self.tr("Selected %1. Choose any settings and save it in a named configuration.").replace("%1", installed.name))
             except (TypeError, ValueError):
@@ -756,6 +914,7 @@ class SetupConfigurationsPage(QWidget):
 
     def set_pending_profile(self, profile: TweakProfile) -> None:
         self._pending_profile = profile
+        self._show_editor(True)
         self.setup_name.setText(profile.name)
         self.set_status(self.tr("Selected settings profile %1. Add apps if you want, then save the configuration.").replace("%1", profile.name))
 

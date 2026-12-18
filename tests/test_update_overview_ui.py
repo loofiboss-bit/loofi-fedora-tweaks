@@ -113,6 +113,21 @@ class UpdateOverviewUiTests(unittest.TestCase):
         release.set()
         self.pump_until(lambda: worker not in UpdateCheckWorker.active)
 
+    def test_partial_snapshot_clears_previous_sources_and_excludes_stale_results(self):
+        self.widget.set_snapshot(UpdateOverviewSnapshot(sources=tuple(
+            UpdateSourceResult(source, status="up_to_date", stale=False, reboot_required=False)
+            for source in ("system", "flatpak", "firmware")
+        )))
+        self.assertIn("3 of 3", self.widget.feedback.message_label.text())
+        self.widget.set_snapshot(UpdateOverviewSnapshot(sources=(
+            UpdateSourceResult("system", status="up_to_date", stale=False, reboot_required=True),
+            UpdateSourceResult("flatpak", status="up_to_date", stale=True),
+        )))
+        self.assertIn("1 of 3", self.widget.feedback.message_label.text())
+        self.assertIn("Restart: Required", self.widget.rows["system"][1].text())
+        self.assertIn("Updates: Unknown", self.widget.rows["flatpak"][1].text())
+        self.assertEqual("unchecked", self.widget.rows["firmware"][0].property("sourceStatus"))
+
     def test_failure_is_not_empty_or_success_and_stale_success_is_warning(self):
         snapshot = UpdateOverviewSnapshot(sources=(
             UpdateSourceResult(source="system", status="error", error_code="timeout"),

@@ -7,7 +7,7 @@ import math
 import re
 import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, List, Mapping, Sequence
 
@@ -366,6 +366,51 @@ def _desktop_from_states(states: Sequence[TweakState]) -> str:
     return next(iter(desktops)) if len(desktops) == 1 else ""
 
 
+@dataclass(frozen=True)
+class SetupRevision:
+    """Immutable local event. Portable documents are still addressed by digest."""
+
+    revision_id: str
+    variant_id: str
+    original_id: str
+    setup_id: str
+    number: int
+    created_at: float
+    restored_from: str = ""
+
+
+def _read_revisions(rows: object, documents: set[str]) -> tuple[SetupRevision, ...]:
+    if not isinstance(rows, list) or not rows:
+        raise ValueError("Invalid or unsupported Blueprint revision history.")
+    seen: dict[str, SetupRevision] = {}
+    heads: dict[str, SetupRevision] = {}
+    for raw in rows:
+        if not isinstance(raw, dict):
+            raise ValueError("Invalid Blueprint revision.")
+        try:
+            row = SetupRevision(**raw)
+        except TypeError as exc:
+            raise ValueError("Invalid Blueprint revision fields.") from exc
+        if (not all(isinstance(value, str) for value in (row.revision_id, row.variant_id, row.original_id, row.setup_id, row.restored_from))
+                or not re.fullmatch(r"[a-f0-9]{32}", row.revision_id)
+                or row.revision_id in seen or row.setup_id not in documents or row.original_id not in documents
+                or type(row.number) is not int or type(row.created_at) not in (int, float)
+                or not 0 < row.created_at < 253402214400):
+            raise ValueError("Invalid Blueprint revision identity or timestamp.")
+        head = heads.get(row.variant_id)
+        if head is None:
+            if row.number != 1 or row.variant_id != row.revision_id:
+                raise ValueError("Invalid first Blueprint revision.")
+        elif head.original_id != row.original_id or head.number + 1 != row.number or head.setup_id == row.setup_id:
+            raise ValueError("Invalid Blueprint revision sequence.")
+        if row.restored_from:
+            source = seen.get(row.restored_from)
+            if not source or source.variant_id != row.variant_id or source.setup_id != row.setup_id:
+                raise ValueError("Invalid Blueprint restore source.")
+        seen[row.revision_id] = heads[row.variant_id] = row
+    return tuple(seen.values())
+
+
 class SetupLibrary:
     """Bounded private store for portable setup documents."""
 
@@ -373,10 +418,13 @@ class SetupLibrary:
         self.path = path or StateInventory().get("setup_library").path
 
     def _read(self) -> list[dict[str, Any]]:
+        return self._load()[0]
+
+    def _load(self) -> tuple[list[dict[str, Any]], str, tuple[SetupRevision, ...]]:
         if self.path.is_symlink():
             raise ValueError("Setup library must not be a symbolic link.")
         if not self.path.exists():
-            return []
+            return [], "", ()
         if self.path.stat().st_size > MAX_LIBRARY_BYTES:
             raise ValueError("Setup library exceeds the size limit.")
         try:
@@ -384,10 +432,13 @@ class SetupLibrary:
         except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
             raise ValueError("Setup library is unreadable.") from exc
         if (not isinstance(payload, dict) or payload.get("schema_id") != "loofi.setup-library"
-                or type(payload.get("schema_version")) is not int or payload["schema_version"] not in {1, 2}
+                or type(payload.get("schema_version")) is not int or payload["schema_version"] not in {1, 2, 3}
                 or not isinstance(payload.get("setups"), list) or len(payload["setups"]) > MAX_SETUP_COUNT):
             raise ValueError("Setup library format is invalid or unsupported.")
         schema_version = int(payload["schema_version"])
+        if set(payload) - {"schema_id", "schema_version", "setups", "active_reference_id", "revisions"} or (
+                schema_version < 3 and "revisions" in payload):
+            raise ValueError("Setup library contains unsupported fields.")
         allowed_record_keys = {"id", "document"} if schema_version == 1 else {"id", "document", "metadata"}
         records = []
         for item in payload["setups"]:
@@ -404,38 +455,38 @@ class SetupLibrary:
             records.append(record)
         if len({item["id"] for item in records}) != len(records):
             raise ValueError("Setup library contains duplicate records.")
-        return records
+        ids = {item["id"] for item in records}
+        revisions = _read_revisions(payload.get("revisions"), ids) if schema_version == 3 else ()
+        active = payload.get("active_reference_id", "")
+        if not isinstance(active, str) or (active and active not in ids):
+            raise ValueError("Invalid active Blueprint reference.")
+        return records, active, revisions
 
-    def _read_active_reference(self) -> str:
-        if self.path.is_symlink() or not self.path.is_file():
-            return ""
-        try:
-            if self.path.stat().st_size > MAX_LIBRARY_BYTES:
-                return ""
-            payload = json.loads(self.path.read_text(encoding="utf-8"), object_pairs_hook=_unique_object)
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError):
-            return ""
-        if not isinstance(payload, dict) or payload.get("schema_version") != 2:
-            return ""
-        ref = payload.get("active_reference_id", "")
-        return ref if isinstance(ref, str) else ""
-
-    def _write_library(self, records: list[dict[str, Any]], *, active_reference_id: str = "") -> None:
+    def _write_library(self, records: list[dict[str, Any]], *, active_reference_id: str = "",
+                       revisions: tuple[SetupRevision, ...] = ()) -> None:
         uses_v2 = bool(active_reference_id) or any("metadata" in item for item in records)
         payload: dict[str, Any] = {
             "schema_id": "loofi.setup-library",
             "schema_version": 2 if uses_v2 else 1,
             "setups": records,
         }
-        if uses_v2 and active_reference_id:
+        if revisions:
+            payload["schema_version"] = 3
+            payload["revisions"] = [asdict(row) for row in revisions]
+            _read_revisions(payload["revisions"], {item["id"] for item in records})
+        if active_reference_id:
             payload["active_reference_id"] = active_reference_id
         if _encoded_json_size(payload) > MAX_LIBRARY_BYTES:
             raise ValueError("Setup library exceeds the size limit.")
         atomic_write_json(self.path, payload, mode=0o600)
 
     def list(self, query: str = "") -> tuple[tuple[str, SetupDocument], ...]:
+        return self.snapshot(query)[0]
+
+    def snapshot(self, query: str = "") -> tuple[tuple[tuple[str, SetupDocument], ...], tuple[SetupRevision, ...], str]:
+        """Read documents, chronology and active reference from one file generation."""
         needle = query.strip().casefold()
-        records = self._read()
+        records, active, rows = self._load()
         result = []
         for item in records:
             doc = parse_setup(json.dumps(item["document"], ensure_ascii=False).encode())
@@ -443,7 +494,7 @@ class SetupLibrary:
                                    *(key for key, _value in doc.profile.settings))).casefold()
             if not needle or needle in searchable:
                 result.append((item["id"], doc))
-        return tuple(sorted(result, key=lambda item: (item[1].name.casefold(), item[0])))
+        return tuple(sorted(result, key=lambda item: (item[1].name.casefold(), item[0]))), rows, active
 
     def get(self, setup_id: str) -> SetupDocument:
         for identifier, document in self.list():
@@ -467,8 +518,7 @@ class SetupLibrary:
             raise ValueError("Setup snapshot_kind is invalid.")
         has_meta = bool(parent_id or fedora_version or label or snapshot_kind != "manual" or created_at is not None)
         with advisory_lock(self.path):
-            records = self._read()
-            active_ref = self._read_active_reference()
+            records, active_ref, revisions = self._load()
             if any(item["id"] == identifier for item in records):
                 return identifier
             if len(records) >= MAX_SETUP_COUNT:
@@ -482,7 +532,7 @@ class SetupLibrary:
                     snapshot_kind=snapshot_kind,
                     label=label,
                 ).to_dict()
-            self._write_library(records + [entry], active_reference_id=active_ref)
+            self._write_library(records + [entry], active_reference_id=active_ref, revisions=revisions)
         return identifier
 
     def metadata(self, setup_id: str) -> SetupLibraryMetadata:
@@ -509,18 +559,64 @@ class SetupLibrary:
         return tuple(chain)
 
     def get_active_reference(self) -> str:
-        ref = self._read_active_reference()
-        if not ref:
+        return self._load()[1]
+
+    def revisions(self, variant_id: str = "") -> tuple[SetupRevision, ...]:
+        """Chronological local revisions only. Legacy snapshots have no invented events."""
+        rows = self._load()[2]
+        return tuple(row for row in rows if not variant_id or row.variant_id == variant_id)
+
+    def save_revision(self, original_id: str, document: SetupDocument, *,
+                      previous: SetupRevision | None = None, restored_from: str = "") -> SetupRevision:
+        """Create a variant or append to the observed head in a single atomic write."""
+        parsed = parse_setup(serialize_setup(document))
+        identifier = parsed.digest
+        with advisory_lock(self.path):
+            records, active, rows = self._load()
+            ids = {item["id"] for item in records}
+            if original_id not in ids:
+                raise ValueError("Original configuration is no longer available.")
+            if previous:
+                head = next((row for row in reversed(rows) if row.variant_id == previous.variant_id), None)
+                if previous != head or previous.original_id != original_id:
+                    raise ValueError("This variant changed. Reload its history before saving.")
+                if identifier == previous.setup_id:
+                    return previous
+            if identifier not in ids:
+                if len(records) >= MAX_SETUP_COUNT:
+                    raise ValueError(f"Library limit of {MAX_SETUP_COUNT} distinct configurations reached. Remove an unused configuration.")
+                records.append({"id": identifier, "document": parsed.to_dict()})
+            revision_id = uuid.uuid4().hex
+            row = SetupRevision(revision_id, previous.variant_id if previous else revision_id, original_id,
+                                identifier, previous.number + 1 if previous else 1, time.time(), restored_from)
+            self._write_library(records, active_reference_id=active, revisions=(*rows, row))
+            return row
+
+    def restore_revision(self, previous: SetupRevision, source: SetupRevision) -> SetupRevision:
+        if source.variant_id != previous.variant_id:
+            raise ValueError("Choose a revision of this variant.")
+        return self.save_revision(previous.original_id, self.get(source.setup_id), previous=previous,
+                                  restored_from=source.revision_id)
+
+    def review_binding(self, setup_id: str, revision: SetupRevision | None = None) -> str:
+        records, active, rows = self._load()
+        if setup_id not in {item["id"] for item in records}:
+            raise ValueError("This configuration is no longer available.")
+        if revision is not None:
+            latest = next((row for row in reversed(rows) if row.variant_id == revision.variant_id), None)
+            if revision != latest or revision.setup_id != setup_id:
+                raise ValueError("This revision changed. Select the current variant and review it again.")
+        if not active and not revision:
             return ""
-        ids = {item["id"] for item in self._read()}
-        return ref if ref in ids else ""
+        key = (setup_id, active, revision.variant_id if revision else "", revision.revision_id if revision else "")
+        return hashlib.sha256("|".join(key).encode()).hexdigest()
 
     def set_active_reference(self, setup_id: str | None) -> None:
         with advisory_lock(self.path):
-            records = self._read()
+            records, _, revisions = self._load()
             if setup_id is not None and not any(item["id"] == setup_id for item in records):
                 raise ValueError("Setup was not found in the local library.")
-            self._write_library(records, active_reference_id=setup_id or "")
+            self._write_library(records, active_reference_id=setup_id or "", revisions=revisions)
 
     def upgrade_checkpoints(self) -> dict[str, tuple[str, SetupDocument, SetupLibraryMetadata]]:
         """Return the latest pre_upgrade and post_upgrade entries if saved."""
@@ -537,14 +633,21 @@ class SetupLibrary:
 
     def remove(self, setup_id: str) -> None:
         with advisory_lock(self.path):
-            records = self._read()
-            active_ref = self._read_active_reference()
+            records, active_ref, revisions = self._load()
+            if (any(setup_id in {row.original_id, row.setup_id} for row in revisions)
+                    or any(item.get("metadata", {}).get("parent_id") == setup_id for item in records)):
+                raise ValueError("This configuration is part of a saved version history and cannot be removed.")
             remaining = [item for item in records if item["id"] != setup_id]
             if len(remaining) == len(records):
                 raise ValueError("Setup was not found in the local library.")
             if active_ref == setup_id:
                 active_ref = ""
-            self._write_library(remaining, active_reference_id=active_ref)
+            self._write_library(remaining, active_reference_id=active_ref, revisions=revisions)
+
+
+def _validate_binding(binding: str) -> None:
+    if not isinstance(binding, str) or (binding and not re.fullmatch(r"[a-f0-9]{64}", binding)):
+        raise ValueError("Invalid Blueprint review binding.")
 
 
 class SetupProgressStore:
@@ -572,6 +675,7 @@ class SetupProgressStore:
             if not isinstance(item, dict) or not isinstance(item.get("id"), str):
                 raise ValueError("Setup progress contains an invalid record.")
             _validated_target_installations(item.get("target_installations", {}))
+            _validate_binding(item.get("review_binding", ""))
             started_at = item.get("started_at")
             try:
                 valid_started_at = isinstance(started_at, (int, float)) and not isinstance(started_at, bool) and math.isfinite(float(started_at)) and started_at > 0
@@ -602,7 +706,8 @@ class SetupProgressStore:
         return tuple(records)
 
     def start(self, setup_id: str, setup_digest: str, steps: Sequence[str], *,
-              target_installations: Mapping[str, str] | None = None) -> str:
+              target_installations: Mapping[str, str] | None = None, review_binding: str = "") -> str:
+        _validate_binding(review_binding)
         if (not isinstance(setup_id, str) or not isinstance(setup_digest, str)
                 or not re.fullmatch(r"[a-f0-9]{64}", setup_id) or setup_id != setup_digest):
             raise ValueError("Setup identity is invalid.")
@@ -612,7 +717,7 @@ class SetupProgressStore:
             raise ValueError("Setup progress steps are invalid.")
         targets = _validated_target_installations(target_installations or {})
         record_id = str(uuid.uuid4())
-        record = {"id": record_id, "setup_id": setup_id, "setup_digest": setup_digest,
+        record = {"id": record_id, "review_binding": review_binding, "setup_id": setup_id, "setup_digest": setup_digest,
                   "started_at": time.time(), "status": "running", "target_installations": targets,
                   "steps": {step: {"status": "not_started"} for step in steps}}
         with advisory_lock(self.path):
@@ -679,7 +784,7 @@ class SetupProgressStore:
             kept.pop(removable)
 
     def reconcile(self, setup_id: str, setup_digest: str, comparison: SetupComparison, *, active_run_id: str = "",
-                  target_installations: Mapping[str, str] | None = None) -> None:
+                  target_installations: Mapping[str, str] | None = None, review_binding: str = "") -> None:
         """Close old attempts from fresh observations without replaying an action."""
         if (not isinstance(setup_id, str) or not isinstance(setup_digest, str)
                 or not re.fullmatch(r"[a-f0-9]{64}", setup_id) or setup_id != setup_digest
@@ -694,6 +799,8 @@ class SetupProgressStore:
             records = [dict(item) for item in self.list()]
             changed = False
             for record in records:
+                if record.get("review_binding", "") != review_binding:
+                    continue
                 if record.get("setup_id") != setup_id or record.get("setup_digest") != setup_digest:
                     continue
                 if record.get("status") not in {"running", "partial"}:

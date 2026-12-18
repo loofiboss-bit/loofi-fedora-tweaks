@@ -708,16 +708,20 @@ class ActivityRecoveryTab(QWidget, PluginInterface):
             and bool(str(event.after_facts.get("run_id", "")))
         )
         self.load_more_button.setEnabled(bool(self._next_cursor))
-        self.detail_card.set_heading(event.summary, self.tr("Recorded by %1").replace(
-            "%1", self._SOURCE_LABELS.get(event.source, event.source)
-        ))
+        presentation = None
+        if event.source == "action_center":
+            presentation = recovery_presentation(event.state, event.after_facts.get("execution"), event.after_facts.get("verification"))
+        state = self.tr(presentation.label) if presentation else event.state.replace("_", " ").title()
+        when = datetime.fromtimestamp(event.occurred_at).astimezone().strftime("%Y-%m-%d %H:%M")
+        subtitle = " · ".join((when, self._SOURCE_LABELS.get(event.source, event.source), state))
+        if presentation:
+            subtitle += "\n" + self.tr(presentation.outcome) + " " + self.tr(presentation.guidance)
+        self.detail_card.set_heading(event.summary, subtitle)
         for row in self.detail_definitions.rows:
             self.detail_definitions.body.removeWidget(row)
             row.deleteLater()
         self.detail_definitions.rows.clear()
-        self.detail_definitions.add_row(
-            self.tr("State"), self.tr(recovery_presentation(event.state, event.after_facts.get("execution"), event.after_facts.get("verification")).label) if event.source == "action_center" else event.state.replace("_", " ").title()
-        )
+        self.detail_definitions.add_row(self.tr("State"), state)
         self.detail_definitions.add_row(
             self.tr("Resources"),
             ", ".join(event.resources) or self.tr("Not recorded"),
@@ -731,8 +735,7 @@ class ActivityRecoveryTab(QWidget, PluginInterface):
         self.detail_definitions.add_row(self.tr("After"), self._facts_text(event.after_facts))
         self.detail_definitions.add_row(self.tr("Verification"), self._facts_text(event.after_facts.get("verification")))
         self.detail_definitions.add_row(self.tr("Recovery"), self._facts_text(event.after_facts.get("recovery")))
-        if event.source == "action_center":
-            presentation = recovery_presentation(event.state, event.after_facts.get("execution"), event.after_facts.get("verification"))
+        if presentation:
             self.detail_definitions.add_row(self.tr("Next step"), self.tr(presentation.guidance))
             self.detail_definitions.add_row(self.tr("Verified outcome"), self.tr(presentation.outcome))
             verification = event.after_facts.get("verification")

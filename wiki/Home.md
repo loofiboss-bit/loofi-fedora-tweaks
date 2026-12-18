@@ -1,23 +1,12 @@
-# Loofi Fedora Tweaks Wiki — v37.1.0 "Nexus"
+# Loofi Fedora Tweaks
 
-Loofi Fedora Tweaks brings application management, desktop settings, **Blueprint
-(My Fedora configuration)**, local System Insights, symptom diagnostics, and
-verified operation history together — prioritizing **KDE Plasma 6** on
-**Fedora 45** (with full Fedora 44 compatibility) and DNF5 while preserving
-capability-aware support for GNOME, Fedora Atomic (`rpm-ostree`), and `bootc`.
+The **39.1.0 Harmony** release brings compact monitoring, local Health
+comparisons and portable Blueprints with local revision history to the control center.
+Fedora 45 and Plasma 6 are the primary target. See [Getting Started](Getting-Started)
+for a walkthrough and [Testing](Testing) for the evidence policy.
 
-**Current Release:** [v37.1.0 Nexus](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v37.1.0) (published 2026-12-11).
-View explainable local System Insights on Overview and `--cli insights`, manage
-versioned `loofi.setup/v1` and `v2` blueprints with saved diffs and drift
-attribution from the primary **Blueprint** destination, inspect 84 declarative
-controls, troubleshoot 16 symptoms with non-causal subsystem correlation and
-1-click **System Check & Trends** access, and switch between English and
-compiled Swedish (`sv.qm`) translations in Settings.
-
-See [v37.1.0 release notes](https://github.com/loofiboss-bit/loofi-fedora-tweaks/blob/master/docs/releases/RELEASE-NOTES-v37.1.0.md)
-and [publication evidence](https://github.com/loofiboss-bit/loofi-fedora-tweaks/blob/master/docs/reports/V37.1.0_RELEASE_PUBLICATION.md).
-Publication is verified on GitHub and Fedora COPR ([build 11476727](https://copr.fedorainfracloud.org/coprs/loofitheboss/loofi-fedora-tweaks/build/11476727/) for
-`fedora-44-x86_64` and `fedora-45-x86_64`).
+Check [GitHub Releases](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases)
+for published versions.
 
 **Previous releases:** [v36.2.0 Blueprint](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v36.2.0), [v36.1.0 Blueprint](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v36.1.0), [v35.0.0 Everyday](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v35.0.0), and [v33.0.1 Concord](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v33.0.1).
 

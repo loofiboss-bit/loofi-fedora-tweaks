@@ -67,6 +67,21 @@ class TweaksV33Tests(TestCase):
             deployment_backend=SimpleNamespace(value="dnf5"),
         ))
 
+    def test_search_reveals_filtered_setting_without_changing_it(self) -> None:
+        page = self.make_page()
+        self.addCleanup(page.deleteLater)
+        setting = BY_ID["kde-single-click"]
+        page.set_states((TweakState(setting, "ready", "true", setting.choices),))
+        changes = []
+        page.changeRequested.connect(lambda *args: changes.append(args))
+        page.search_input.setText("unrelated")
+        self.assertTrue(page.focus_task("tune:kde-single-click"))
+        row = page._rows[setting.id][0]
+        self.assertFalse(row.isHidden())
+        self.assertIn("Single click", row.value_label.text())
+        self.assertIn("Loofi standard", row.value_label.text())
+        self.assertFalse(changes)
+
     def test_profile_draft_survives_subview_navigation_and_dirty_exit_cancel(self) -> None:
         page = self.make_page()
         source = TweakProfile("Original", "kde", (("kde-single-click", "false"),))

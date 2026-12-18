@@ -94,9 +94,11 @@ class TestDashboardUi(unittest.TestCase):
     def test_overview_prioritizes_metrics_before_guidance(self):
         page = OverviewPage()
         root = page.layout()
-        self.assertLess(root.indexOf(page.main_grid), root.indexOf(page.detail_grid))
-        self.assertLess(root.indexOf(page.detail_grid), root.indexOf(page.maintenance_card))
-        self.assertLess(root.indexOf(page.maintenance_card), root.indexOf(page.next_steps_card))
+        self.assertGreaterEqual(root.indexOf(page.hardware), 0)
+        self.assertLess(root.indexOf(page.hardware), root.indexOf(page.hardware_details))
+        self.assertLess(root.indexOf(page.hardware_details), root.indexOf(page.next_steps_card))
+        self.assertLess(root.indexOf(page.next_steps_card), root.indexOf(page.quick_actions))
+        self.assertLess(root.indexOf(page.quick_actions), root.indexOf(page.maintenance_card))
         self.assertLess(root.indexOf(page.next_steps_card), root.indexOf(page.intro_card))
         self.assertLess(root.indexOf(page.intro_card), root.indexOf(page.guide_panel))
 
@@ -339,6 +341,25 @@ class TestDashboardController(unittest.TestCase):
         self._drain(controller)
         self.assertEqual(service.resets, 2)
         controller.cleanup()
+
+    def test_fast_handoffs_keep_existing_deadlines_and_stop_when_hidden(self):
+        service = _Service()
+        controller = DashboardController(service=service)
+        self.addCleanup(controller.cleanup)
+        current = "overview"
+        controller.set_consumer_active(current, True)
+        self._drain(controller)
+        for _ in range(10):
+            controller.set_consumer_active(current, False)
+            current = "health" if current == "overview" else "overview"
+            controller.set_consumer_active(current, True)
+            self._drain(controller)
+        self.assertEqual(service.calls, [(True, True)])
+        self.assertTrue(controller.fast_timer.isActive())
+        self.assertTrue(controller.slow_timer.isActive())
+        controller.set_consumer_active(current, False)
+        self.assertFalse(controller.fast_timer.isActive())
+        self.assertFalse(controller.slow_timer.isActive())
 
     def test_multiple_consumers_share_sampler_and_suspend_stops_timers(self):
         service = _Service()

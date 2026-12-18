@@ -46,13 +46,8 @@ class TroubleshootingDeviceEvidenceMixin:
                 "input": "Review the observed device counts and touchpad setting, then use Mouse and Touchpad settings.",
                 "printer": "Review the aggregate queue results, then use Printer Settings. Check individual jobs there.",
             }
-            if kind == "energy":
-                batteries = facts.get("batteries") or []
-                if not batteries and facts.get("battery_count") == 0:
-                    problems.append("No battery was reported by this computer.")
-                elif facts.get("ac_online") is False:
-                    problems.append("No AC power source is currently reported.")
-            elif kind == "display":
+            # Battery power and desktops without batteries are normal conditions.
+            if kind == "display":
                 displays = facts.get("displays") or {}
                 connected = displays.get("connected_count")
                 active = displays.get("active_count")
@@ -61,7 +56,7 @@ class TroubleshootingDeviceEvidenceMixin:
             elif kind == "input":
                 if facts.get("touchpads", 0) and facts.get("touchpad_setting") is False:
                     problems.append("KDE reports the touchpad as disabled.")
-            else:
+            elif kind == "printer":
                 if facts.get("cups_state") not in {None, "active"}:
                     problems.append("The CUPS service is not active.")
                 queues = facts.get("queues") or {}

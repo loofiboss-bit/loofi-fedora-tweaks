@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/images/readme-banner.svg" alt="Loofi Fedora Tweaks — v38.1.0 Nexus" width="100%"/>
+  <img src="docs/images/readme-banner.svg" alt="Loofi Fedora Tweaks — v39.1.0 Harmony" width="100%"/>
 </p>
 
 <p align="center">
-  <a href="docs/releases/RELEASE-NOTES-v38.1.0.md"><img src="https://img.shields.io/badge/Release-v38.1.0_Nexus-6B5CE7?style=for-the-badge&logo=github" alt="Release v38.1.0 Nexus"/></a>
+  <a href="docs/releases/RELEASE-NOTES-v39.1.0.md"><img src="https://img.shields.io/badge/Release-v39.1.0_Harmony-6B5CE7?style=for-the-badge&logo=github" alt="Release v39.1.0 Harmony"/></a>
   <a href="https://github.com/loofiboss-bit/loofi-fedora-tweaks/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/loofiboss-bit/loofi-fedora-tweaks/ci.yml?branch=master&style=for-the-badge&logo=githubactions&label=CI" alt="CI"/></a>
   <a href="https://copr.fedorainfracloud.org/coprs/loofitheboss/loofi-fedora-tweaks/"><img src="https://img.shields.io/badge/COPR-Fedora_44_%26_45-3C6DF0?style=for-the-badge&logo=fedora&logoColor=white" alt="COPR Fedora 44 and 45"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2EA043?style=for-the-badge" alt="MIT License"/></a>
@@ -47,15 +47,14 @@ Expand **Tools** in the sidebar footer group for **System**, **Storage**,
 **Network**, **Security**, and **Logs**, or press `Ctrl+K` anywhere to jump to a
 setting, profile, guide, or symptom without changing system state.
 
-## What's new in v38.1.0 "Nexus"
+## What's new in v39.1.0 "Harmony"
 
-The release candidate passed the Fedora 45 KDE Wayland reboot checks.
-The [release notes](docs/releases/RELEASE-NOTES-v38.1.0.md) describe the verified RPM and the limits of testing.
+Harmony targets Fedora 45 and KDE Plasma 6. See the [verification record](docs/releases/RELEASE-NOTES-v39.1.0.md) for what was tested.
 
-- **Set up a desktop.** Choose a goal in **Overview → Smart Start**. Review current and proposed values together, then approve the selected personal settings once. Loofi checks each result before continuing.
-- **Return to your configuration.** Compare this computer with your active **Blueprint** reference. Review changed settings separately from apps and sources.
-- **Investigate a problem.** Open **Why this suggestion?** to see the observations behind a recommendation. Follow the link to the relevant update, Flatpak installation, health trend, or recorded change.
-- **Resume safely.** Open **Tweaks → Profiles → Review unfinished plan** after an interruption. Loofi reads current values again and asks for fresh approval. Verified steps stay out of the selection.
+- **Start with Overview.** Read compact hardware trends, open the evidence behind a suggestion or jump to Smart Start. Health compares similar local observations when enough history exists.
+- **Find a setting.** Press Ctrl+K and try “open folders with one click”. Search only navigates. Choosing a personal value applies it immediately and Loofi checks the saved result.
+- **Adapt a Blueprint.** Keep the original, save a local variant and compare chronological revisions. Restoring a revision creates a new library entry. Applying it requires a separate review.
+- **Review software.** Filter and select across pages in Apps. Check update sources independently, and inspect verification and recovery in Activity.
 
 The [user guide](docs/USER_GUIDE.md) covers the GUI and read-only CLI reports.
 
@@ -63,7 +62,7 @@ The [user guide](docs/USER_GUIDE.md) covers the GUI and read-only CLI reports.
 
 **My Fedora configuration** lets you save named sets of installed RPM/Flatpak
 applications and supported desktop settings as portable data-only
-`loofi.setup/v1` JSON:
+`loofi.setup/v1` or `loofi.setup/v2` JSON.
 
 - **Read & export:** Snapshot selected apps and settings into your private local library or export data-only JSON (never commands, credentials, home files, or prior approvals).
 - **Preview & compare:** Inspect every item before import, compare against fresh system observations with a side-by-side diff card, and choose target Flatpak installations or local repositories explicitly.
@@ -138,7 +137,8 @@ Pass `--json` before the subcommand for machine-readable output.
 just test               # run test suite
 just lint               # flake8
 just typecheck          # mypy
-just verify             # full quality gate + architecture + >= 85% coverage
+just verify             # safety tests + regressions for changed paths
+just verify-release     # all maintained areas, architecture and catalog
 just check-packaging    # build & inspect wheel/sdist manifest
 just build-rpm          # build local RPM
 ```

@@ -131,7 +131,7 @@ def update_cta(state: UpdateSourceState) -> UpdateCTA:
         return UpdateCTA("Update", False, "update", state.message or "An update is already being prepared.")
     if state.status == "verifying":
         return UpdateCTA("Verify", True, "verify", state.message or "Verify the resulting source state.")
-    if state.status == "awaiting_reboot" or state.reboot_required and state.status not in {"unchecked", "checking", "available"}:
+    if state.status == "awaiting_reboot":
         return UpdateCTA("Continue", True, "continue", state.message or "Continue after the required reboot.")
     if state.status == "available" and state.item_count > 0 and not state.stale:
         return UpdateCTA("Update", True, "update", state.message or "Apply the reviewed updates.")
@@ -197,7 +197,7 @@ class UpdateOverviewState:
             }
             status = status_map.get(raw_status, "unchecked")
             stale = bool(getattr(raw, "stale", True))
-            if status == "available" and stale:
+            if status in {"available", "up_to_date"} and stale:
                 status = "stale"
             items = getattr(raw, "items", ())
             candidates = tuple(items) if isinstance(items, (tuple, list)) else ()
@@ -236,6 +236,7 @@ class UpdateOverviewState:
                 metadata={
                     "backend": str(getattr(snapshot, "backend", "") or ""),
                     "repository_ids": repository_ids,
+                    "restart_known": isinstance(getattr(raw, "reboot_required", None), bool),
                 },
             )
         return cls(tuple(values.get(source, UpdateSourceState(source)) for source in UPDATE_SOURCES))

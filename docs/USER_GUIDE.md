@@ -1,8 +1,34 @@
 # Loofi Fedora Tweaks — User Guide
 
-> This guide describes the [v38.1.0 Nexus](releases/RELEASE-NOTES-v38.1.0.md)
-> for Fedora 44 and 45. The release candidate passed Fedora 45 KDE Wayland VM checks.
-> Desktop and deployment support depends on the capabilities detected locally.
+> [Harmony v39.1.0](releases/RELEASE-NOTES-v39.1.0.md) targets Fedora 45 and KDE Plasma 6.
+> Availability depends on the desktop, package backend and hardware detected locally.
+
+## Start with a question
+
+Press **Ctrl+K** and ask “why is my battery draining?” or “reverse touchpad scrolling”.
+Opening a match only navigates. A personal value takes effect when selected.
+Check **Verified** and any session guidance before using **Restore**. The Loofi
+standard can differ from your own previous value. System operations retain
+their review and authorization steps.
+
+**Overview** and **Health** share measurements. Charts can have gaps when a
+sensor is unavailable or the window is inactive. Local comparisons need
+repeated, comparable readings. The app keeps aggregates for up to 30 days.
+A deviation alone does not identify a cause.
+
+In **Blueprint**, import or select a reference and choose **Adapt to this computer**.
+Review compatibility reasons and save your selection as a named local variant.
+Inspect revisions and compare an earlier one with the current version. Restoring
+adds a revision to the library. Review the plan separately to change this computer.
+Export a portable setup to transfer the configuration without the local history
+or previous approvals.
+
+Use **Show more** or search the whole catalog in **Apps**. **Show selected**
+includes choices outside the current filter. Check the source and installation
+scope before approving a transaction. **Updates** counts only current sources.
+Retry unavailable or outdated sources before concluding everything is current.
+In **Activity**, check the time, outcome and next step. Expand recorded details
+for technical evidence. A pending reboot still needs readback.
 
 This guide covers the supported GUI and CLI. For a short first run, see
 [Getting Started](BEGINNER_QUICK_GUIDE.md). For operator detail, see

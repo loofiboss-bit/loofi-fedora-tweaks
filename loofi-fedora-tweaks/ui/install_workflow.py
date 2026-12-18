@@ -83,6 +83,8 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
         self._rows: dict[str, tuple[ApplicationRecord, ApplicationEligibility, QListWidgetItem]] = {}
         self._row_context: ApplicationContext | None = None
         self._catalog_rows_initialized = False
+        self._visible_limit = 24
+        self._filter_key: tuple[object, ...] = ()
         self._selected_ids: set[str] = set()
         self._show_selected = False
         self._row_checks: dict[str, QCheckBox] = {}
@@ -212,6 +214,9 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
             viewport.installEventFilter(self)
 
         self.scaffold.add_widget(self.application_list, 1)
+        self.more_apps = QPushButton()
+        self.more_apps.clicked.connect(self._show_more_apps)
+        self.scaffold.add_widget(self.more_apps)
         self.catalog_empty_handoff = None
         from ui.installed_applications import InstalledApplicationsCard
         self.installed_card = InstalledApplicationsCard(service=installed_service, parent=self)
@@ -566,8 +571,14 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
         self.show_selected_button.setText(self.tr("Show selected"))
         self._refresh_rows()
 
+    def _show_more_apps(self) -> None:
+        self._visible_limit += 24
+        self._refresh_rows()
+
     def _refresh_rows(self, *_args: Any) -> None:
         current_view = str(self.view_tabs.tabData(self.view_tabs.currentIndex()) or "catalog")
+        if current_view != "catalog":
+            self.more_apps.hide()
         if current_view == "installed":
             self.installed_card.set_search(self.search_input.text())
             return
@@ -584,12 +595,16 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
         selected_only = self._show_selected and current_view == "catalog"
         results = self.catalog.search(query, category=category, context=self.context) if not selected_only else ()
         matches = self._selected_ids if selected_only else {record.id for record, _ in results}
+        filters = (query, category, discovered_view, selected_only)
+        if filters != self._filter_key:
+            self._filter_key = filters
+            self._visible_limit = 24
         if discovered_view or not self._catalog_rows_initialized or self._row_context != self.context:
             records = self.catalog.all(context=self.context)
             if discovered_view:
                 # The selected view must also include choices hidden by the last query.
                 records = (tuple(record for record in records if record.id in matches)
-                           if selected_only else tuple(record for record, _ in results[:100]))[:100]
+                           if selected_only else tuple(record for record, _ in results[:self._visible_limit]))
             self.application_list.blockSignals(True)
             self.application_list.clear()
             self._rows.clear()
@@ -606,16 +621,25 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
                     item.setCheckState(Qt.CheckState.Unchecked)
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
                 self._rows[record.id] = (record, eligibility, item)
-                self._add_application_row(record, eligibility, item)
             self.application_list.blockSignals(False)
             self._row_context = self.context
-            self._catalog_rows_initialized = True
+            self._catalog_rows_initialized = not discovered_view
 
-        for application_id, (_record, _eligibility, item) in self._rows.items():
-            hidden = application_id not in matches
+        # Keep model identity and selection, materializing rich rows only on demand.
+        visible = 0
+        self.application_list.blockSignals(True)
+        for application_id, (record, eligibility, item) in self._rows.items():
+            hidden = application_id not in matches or (not selected_only and visible >= self._visible_limit)
+            if not hidden:
+                visible += 1
+                if application_id not in self._row_checks:
+                    self._add_application_row(record, eligibility, item)
             if item.isHidden() != hidden:
                 item.setHidden(hidden)
+        self.application_list.blockSignals(False)
         count = len(matches)
+        self.more_apps.setVisible(current_view == "catalog" and visible < count)
+        self.more_apps.setText(self.tr("Show more · %1 of %2 shown").replace("%1", str(visible)).replace("%2", str(count)))
         if self._show_selected and current_view == "catalog":
             self.match_summary.setText(self.tr("%1 selected applications").replace("%1", str(count)) if count else self.tr("No applications selected."))
         else:
@@ -624,8 +648,6 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
             self.catalog_empty_handoff.setVisible(
                 current_view == "catalog" and count == 0 and not self._show_selected
             )
-        if discovered_view and count > 100:
-            self.match_summary.setText(self.tr("%1 matches · Showing the first 100. Refine your search.").replace("%1", str(count)))
         self._resize_application_rows()
         self._update_review_summary()
 
@@ -644,7 +666,7 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
     def _add_application_row(self, record: ApplicationRecord, eligibility: ApplicationEligibility, item: QListWidgetItem) -> None:
         row = QWidget()
         row.setObjectName("applicationRow")
-        row.setAccessibleName(record.name)
+
         layout = QHBoxLayout(row)
         layout.setContentsMargins(12, 10, 12, 10)
         check = QCheckBox()
@@ -681,7 +703,8 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
         badges.addWidget(source)
         scope_text = str(record.metadata.get("installation", "")) if record.source == "flatpak" and not record.curated else (self.tr("Configured Flatpak scope") if record.source == "flatpak" else self.tr("System scope"))
         version = str(record.metadata.get("version", ""))
-        scope = QLabel(scope_text + (" · " + version if version else ""))
+        scope_label = scope_text + (" · " + self.tr("Available: %1").replace("%1", version) if version else "")
+        scope = QLabel(scope_label)
         scope.setTextFormat(Qt.TextFormat.PlainText)
         scope.setObjectName("applicationRowScope")
         scope.setWordWrap(True)
@@ -699,7 +722,9 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
         # The accessible model retains identity while the widget supplies rich copy.
         item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsUserCheckable)
         item.setData(Qt.ItemDataRole.DisplayRole, "")
-        item.setData(Qt.ItemDataRole.AccessibleTextRole, self._row_text(record, eligibility))
+        accessible = " · ".join((record.name, source_text, scope_label, self._state_label(eligibility.state)))
+        row.setAccessibleName(accessible)
+        item.setData(Qt.ItemDataRole.AccessibleTextRole, accessible)
         item.setSizeHint(QSize(0, row.sizeHint().height()))
         self.application_list.setItemWidget(item, row)
 
@@ -738,11 +763,14 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
             self.review_summary.setText(self.tr("No applications selected."))
             self.review_button.setEnabled(False)
             return
-        names = [record.name for item in selected if (record := self.catalog.get(item)) is not None]
+        records = [record for item in selected if (record := self.catalog.get(item)) is not None]
+        names = [record.name for record in records]
+        sources = list(dict.fromkeys(record.source_label for record in records))
         summary_names = ", ".join(names[:3])
         if len(names) > 3:
             summary_names += self.tr(" and %1 more").replace("%1", str(len(names) - 3))
         self.review_summary.setText(self.tr("%1 selected: %2").replace("%1", str(len(names))).replace("%2", summary_names))
+        self.review_summary.setText(self.review_summary.text() + " · " + " / ".join(sources))
         self.review_summary.setToolTip(", ".join(names))
         self.review_button.setEnabled(True)
 

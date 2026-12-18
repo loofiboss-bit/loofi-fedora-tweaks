@@ -27,7 +27,6 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.12"
-  COVERAGE_THRESHOLD: "85"
   PIP_CACHE_FILES: |
     requirements.txt
     .github/workflows/auto-release.yml
@@ -254,6 +253,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Install system test dependencies
         run: |
           sudo apt-get update
@@ -263,22 +263,12 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           cache: "pip"
           cache-dependency-path: ${{ env.PIP_CACHE_FILES }}
-      - run: pip install -r requirements.txt pytest pytest-cov pytest-timeout PyQt6
+      - run: pip install -r requirements.txt pytest pytest-timeout PyQt6
       - run: python loofi-fedora-tweaks/main.py --version
       - run: python loofi-fedora-tweaks/main.py --cli --version
-      - name: Run tests
+      - name: Run safety and regression tests
         id: run_tests
-        run: |
-          PYTHONPATH=loofi-fedora-tweaks python -m pytest tests/ -v \
-            --tb=short \
-            --timeout=60 \
-            --cov=loofi-fedora-tweaks \
-            --cov-report=term-missing \
-            --junitxml=test-results.xml
-      - name: Check coverage threshold
-        run: |
-          PYTHONPATH=loofi-fedora-tweaks python -m coverage report \
-            --fail-under=${{ env.COVERAGE_THRESHOLD }}
+        run: python3 scripts/verify_changes.py --release --junitxml=test-results.xml
       - name: Preserve unit test results
         id: unit_results
         if: always()
@@ -331,7 +321,7 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
-    container: fedora:44
+    container: fedora:45
     timeout-minutes: 20
     needs: [validate, lint, typecheck, stabilization_rules, docs_gate, test, security]
     if: |
@@ -371,7 +361,7 @@ jobs:
 
   rpm_smoke_test:
     runs-on: ubuntu-latest
-    container: fedora:44
+    container: fedora:45
     timeout-minutes: 10
     needs: [build, fedora_review]
     if: |
@@ -405,7 +395,7 @@ jobs:
           su -s /bin/bash smoke -c 'loofi-fedora-tweaks --cli --help'
       - name: Smoke test — installed read-only JSON contracts
         run: |
-          su -s /bin/bash smoke -c 'python3 scripts/package_smoke.py --launcher /usr/bin/loofi-fedora-tweaks'
+          su -s /bin/bash smoke -c 'python3 scripts/package_smoke.py --launcher /usr/bin/loofi-fedora-tweaks && timeout 30 python3 -I scripts/package_gui_smoke.py'
 
   build_sdist:
     runs-on: ubuntu-latest

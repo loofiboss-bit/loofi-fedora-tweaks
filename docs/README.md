@@ -12,6 +12,7 @@ and is not.
 - [Verified operations](VERIFIED_MAINTENANCE.md) — how changes are authorized, verified, and recovered
 - [State integrity](STATE_INTEGRITY.md) — durable state, migrations, and privacy
 - [Flatpak updates](FLATPAK_UPDATES.md) — installation-bound candidate review, verification, and maintenance
+- [v39.1.0 Harmony](releases/RELEASE-NOTES-v39.1.0.md) — local verification, performance and limitations
 - [v38.1.0 Nexus release notes](releases/RELEASE-NOTES-v38.1.0.md) — Smart Start, reviewed plans, Blueprint, maintenance and Fedora 45 VM results
 - [v37.1.1 Nexus patch notes](releases/RELEASE-NOTES-v37.1.1.md) — COPR publishing correction
 - [v37.1.0 Nexus release notes](releases/RELEASE-NOTES-v37.1.0.md) — Fedora 45 default release policy, local System Insights, Blueprint 2.0, Plasma 6 / Smart Troubleshooting upgrades, and Swedish (`sv`) localization
@@ -46,7 +47,7 @@ and is not.
 - [Contributing](CONTRIBUTING.md)
 - [Refactoring report (2026-10-11)](REFACTORING_2026-10-11.md) — measured consolidation, compatibility contracts, and verification
 - [Manual native qualification](MANUAL_VM_QUALIFICATION.md) — trusted source handoff after self-hosted runner retirement
-- [Fedora KDE VM end-to-end tests](E2E_VM_TESTS.md) — reusable local QEMU/KVM runner, guest-only system changes and CI/release gating
+- [Fedora KDE VM end-to-end tests](E2E_VM_TESTS.md) — reusable local QEMU/KVM runner, guest-only system changes and optional native qualification
 - [Release checklist](RELEASE_CHECKLIST.md)
 
 The repository [README](../README.md) is the product overview. The getting

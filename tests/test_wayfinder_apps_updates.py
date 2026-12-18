@@ -87,6 +87,38 @@ class TestWayfinderUpdateSources(unittest.TestCase):
         self.assertEqual(self.page.source_button("firmware").text(), "Continue")
         self.assertEqual(self.page.source_state("system").status, "up_to_date")
 
+    def test_outdated_zero_and_failed_sources_do_not_claim_success(self):
+        self.page.set_source(UpdateSourceState("flatpak", "up_to_date", stale=True))
+        self.page.set_source(UpdateSourceState("system", "available", 4, stale=False, reboot_required=True))
+        self.page.set_source(UpdateSourceState("firmware", "error", stale=True, reboot_required=True))
+        self.assertIn("4 updates · 1 of 3", self.page.coverage_label.text())
+        self.assertEqual(self.page._cards["flatpak"][1].text_label.text(), "Check required")
+        self.assertIn("after installation", self.page._cards["system"][2].text())
+        self.assertEqual(self.page.source_button("firmware").text(), "Check")
+        self.page.apply_outcome("system", SimpleNamespace(status="interrupted", run_id="older"))
+        self.assertEqual(self.page.source_state("system").status, "interrupted")
+        self.assertEqual(self.page.source_button("system").text(), "Review")
+
+    def test_partial_flatpak_checks_never_report_current_or_discard_evidence(self):
+        for candidates in ([], [{"ref": "example"}]):
+            self.page._on_flatpak_snapshot(dict(available=True, status="partial", candidates=candidates))
+            source = self.page.source_state("flatpak")
+            self.assertEqual(source.status, "error")
+            self.assertEqual(source.item_count, len(candidates))
+            self.assertTrue(source.stale)
+            self.assertIn("No current checks", self.page.coverage_label.text())
+
+    def test_scoped_flatpak_check_cannot_clear_a_pending_operation(self):
+        self.page.flatpak_updates.preselect("user")
+        self.page.flatpak_updates.apply_snapshot(dict(available=True, candidates=[]))
+        self.assertEqual(self.page.source_state("flatpak").status, "unchecked")
+        self.page.flatpak_updates.preselect()
+        pending = UpdateSourceState("flatpak", "verifying", run_id="exact-operation")
+        self.page.set_source(pending)
+        self.page.flatpak_updates.checkStarted.emit()
+        self.page.flatpak_updates.apply_snapshot(dict(available=True, candidates=[]))
+        self.assertEqual(self.page.source_state("flatpak"), pending)
+
     def test_grid_stacks_narrow_and_equal_cards_wide(self):
         grid = self.page.source_grid
         grid._reflow(600)

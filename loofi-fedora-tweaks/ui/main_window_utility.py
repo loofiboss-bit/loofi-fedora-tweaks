@@ -206,6 +206,7 @@ class MainWindowUtilityMixin(ApplicationReviewMixin, MainWindowOperationStatusMi
             from ui.fix_workflow import FixWorkflowPage
 
             fix_page: Any = FixWorkflowPage()
+            fix_page.set_dashboard_controller(self._shared_dashboard_controller())
             fix_page.actionCenterRequested.connect(
                 lambda action_id, parameters, owner=fix_page: self._review_health_action(owner, action_id, parameters)
             )
@@ -826,7 +827,7 @@ class MainWindowUtilityMixin(ApplicationReviewMixin, MainWindowOperationStatusMi
             return normalized_id.removeprefix("utility:")
         if route is None:
             return ""
-        if route.plugin_id in {"overview", "activity"}:
+        if route.plugin_id in {"overview", "activity", "setup"}:
             return route.plugin_id
         if route.plugin_id == "settings":
             return ""

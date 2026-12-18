@@ -1,6 +1,6 @@
 # Loofi Fedora Tweaks — Getting Started
 
-> This guide includes v38.1.0 Nexus features for Fedora 44 and 45.
+> This guide includes v39.1.0 Harmony features for Fedora 45 and Plasma 6.
 > Check your installed version with `loofi-fedora-tweaks --version`.
 
 <!-- Canonical source mirrored byte-for-byte to wiki/Getting-Started.md. -->
@@ -16,13 +16,16 @@ loofi-fedora-tweaks
 ```
 
 The first launch opens **Overview**, a read-only task-oriented dashboard with
-recommended next steps, optional guides, **My Fedora configuration**, and a
-collapsible hardware monitor. If reopening the last page is enabled, later
+compact hardware trends, suggested next steps and quick actions. If reopening the last page is enabled, later
 launches return to that page. Browsing a page does not modify the host. Loofi
 checks availability before it offers an executable operation, and unknown
 deployment backends remain unavailable.
 
-### Try one desktop goal in the candidate
+Press **Ctrl+K** and try “open folders with one click”. Selecting a search
+result opens the setting. Choosing a personal value changes it immediately.
+Look for the verified value and use **Restore** to return to a recorded value.
+
+### Try one desktop goal
 
 Choose **Overview → Smart Start → Focus → Review settings** if available.
 Compare each proposed value with the one you have now. **Cancel** leaves
@@ -36,7 +39,7 @@ keeps changes already made.
 
 ## 2) Learn the seven destinations
 
-1. **Overview** — start with CPU, RAM, GPU, and storage, then review recorded
+1. **Overview** — start with CPU, memory, temperature and battery, then review recorded
    next steps, update/Health history, guides, and recent changes.
 2. **Tweaks** — use Settings or Profiles, search a setting, choose a value, and see the verified result
    on the same row. **Restore previous value** recovers an eligible recorded
@@ -48,7 +51,8 @@ keeps changes already made.
 5. **Health** — choose the symptom you recognise, inspect findings, and review
    one supported repair, instruction, or native-settings handoff.
 6. **Blueprint** — compare a saved setup with this computer and review
-   differences in your apps and desktop settings.
+   differences in your apps and desktop settings. Save an adapted variant to keep
+   the reference intact. Restoring a revision only updates the library.
 7. **Activity** — inspect recorded changes, verification results, and available
    recovery or reboot follow-up.
 

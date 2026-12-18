@@ -446,7 +446,12 @@ class HealthTimeline:
                     if not entry.startswith("thermal_zone"):
                         continue
                     temp_file = os.path.join(thermal_base, entry, "temp")
-                    os.path.join(thermal_base, entry, "type")
+                    try:
+                        with open(os.path.join(thermal_base, entry, "type"), encoding="utf-8") as source:
+                            if source.read().strip().lower() not in {"cpu", "cpu-thermal", "cpu_thermal", "x86_pkg_temp", "cpu-therm"}:
+                                continue
+                    except OSError:
+                        continue
                     if os.path.isfile(temp_file):
                         with open(temp_file, "r") as f:
                             raw = f.read().strip()
@@ -460,7 +465,7 @@ class HealthTimeline:
         if cached_which("sensors"):
             try:
                 result = subprocess.run(
-                    ["sensors"],
+                    ["sensors", "coretemp-*", "k10temp-*", "zenpower-*"],
                     capture_output=True,
                     text=True,
                     timeout=5,

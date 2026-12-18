@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from services.hardware.battery_readings import battery_percentages
+
 MAX_OUTPUT_BYTES = 65536
 
 
@@ -297,30 +299,10 @@ def _battery_facts(listdir: Callable[[str], list[str]], read_text: Callable[[str
                         item["status"] = status
                     except (OSError, ValueError):
                         errors.append("incomplete-observation")
-                    # Capacity is the kernel-reported charge level, not a health report.
-                    try:
-                        capacity = read_text(f"{base}/capacity").strip()
-                        if re.fullmatch(r"\d{1,3}", capacity) and 0 <= int(capacity) <= 100:
-                            item["capacity_percent"] = int(capacity)
-                        else:
-                            errors.append("incomplete-observation")
-                    except OSError:
+                    level, health, basis = battery_percentages(lambda name: read_text(f"{base}/{name}"))
+                    item.update(capacity_percent=level, capacity_vs_design_percent=health, capacity_basis=basis)
+                    if level is None:
                         errors.append("incomplete-observation")
-                    for full_field, design_field, basis in (
-                        ("energy_full", "energy_full_design", "energy"),
-                        ("charge_full", "charge_full_design", "charge"),
-                    ):
-                        try:
-                            full = read_text(f"{base}/{full_field}").strip()
-                            design = read_text(f"{base}/{design_field}").strip()
-                        except OSError:
-                            continue
-                        if full.isdigit() and design.isdigit() and int(design) > 0:
-                            estimate = round(100 * int(full) / int(design))
-                            if 0 <= estimate <= 150:
-                                item["capacity_vs_design_percent"] = min(100, estimate)
-                                item["capacity_basis"] = basis
-                                break
                     if item["capacity_vs_design_percent"] is None:
                         # Some batteries expose neither charge nor energy capacity.
                         # Keep their observed status/capacity and report the limitation.

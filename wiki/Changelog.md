@@ -1,5 +1,20 @@
 # Changelog
 
+## [39.1.0] - 2026-12-18 - "Harmony"
+
+- Put compact hardware trends, recommendations and quick actions first. Share local samples between Overview and Health and separate slow probes from interactive refreshes.
+- Find settings and symptoms with everyday phrases. Compare verified values with Loofi standards and follow a previous change to Activity.
+- Adapt portable Blueprints to a computer, compare chronological revisions and restore a revision without applying system changes.
+- Render large catalogs progressively. Keep app selections across filters and distinguish missing or stale update sources from current results.
+- Replace the fixed coverage threshold and mandatory VM qualification with focused tests, independent package checks and explicit release evidence.
+
+## [38.1.0] - 2026-12-16 - "Nexus"
+
+- Add supported desktop goals to Smart Start and show the evidence behind Overview suggestions.
+- Save unfinished profile selections locally. Request fresh approval for remaining changes after a restart and keep deferred settings available.
+- Connect local insights to active Blueprint comparisons, scoped Flatpak details and specific update records. Preserve uncertainty when observations are incomplete.
+- Add comparison measurements and a Fedora 45 VM release check covering application restart, real guest reboot and verified offline updates. The candidate RPM passed the Fedora 45 KDE Wayland reboot checks.
+
 ## v37.1.0 — Nexus (2026-12-11)
 
 - Promoted `FedoraReleasePolicy.fedora45_qualified()` as runtime default (`44`/`45` supported, `46-preview` preview) and configured `fedora-45-x86_64` alongside `fedora-44-x86_64` in release and COPR pipelines.

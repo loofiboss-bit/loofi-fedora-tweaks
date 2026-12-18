@@ -6,7 +6,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from core.catalog_models import FedoraVariant
-from core.tasks.applications import ApplicationContext
+from core.tasks.applications import ApplicationCatalog, ApplicationContext, ApplicationRecord
 from ui.install_workflow import InstallWorkflowPage
 
 
@@ -23,6 +23,26 @@ class AppsV33PresentationTests(unittest.TestCase):
         self.app.processEvents()
         self.addCleanup(page.deleteLater)
         return page
+
+    def test_large_catalog_search_and_selection_span_pages(self):
+        records = tuple(ApplicationRecord(id=f"app-{i}", name=f"Tool {i}", description="Editor",
+                                          category="Utilities", source="fedora", package_id=f"tool-{i}")
+                        for i in range(60))
+        page = InstallWorkflowPage(catalog=ApplicationCatalog(records), context=ApplicationContext(
+            FedoraVariant.TRADITIONAL, frozenset({"fedora", "dnf5"}), online=True,
+        ))
+        self.addCleanup(page.deleteLater)
+        self.assertNotIn("app-59", page._row_checks)
+        page._row_checks["app-0"].click()
+        page.more_apps.click()
+        self.assertFalse(page._rows["app-32"][2].isHidden())
+        page.search_input.setText("Tool 59")
+        page._row_checks["app-59"].click()
+        page.show_selected_button.click()
+        self.assertEqual(page.selected_application_ids(), ("app-0", "app-59"))
+        self.assertFalse(page._rows["app-0"][2].isHidden())
+        page.clear_selection()
+        self.assertFalse(page.selected_application_ids())
 
     def test_tabs_are_catalog_installed_sources_and_details_live_in_sources(self):
         page = self.make_page()

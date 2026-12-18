@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import pyqtSignal
+import time
+
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QPushButton
 
-from ui.components import Card, InlineNotice
+from core.diagnostics.adaptive import MAX_GAP
+from core.tasks.next_steps import all_insights
+from services.system.dashboard import DashboardSnapshot
+from ui.components import Card, DetailsDisclosure, InlineNotice
 from ui.troubleshoot_widget import TroubleshootWidget
 
 
@@ -24,6 +29,15 @@ class FixWorkflowPage(TroubleshootWidget):
         self.setObjectName("fixWorkflowPage")
         self.setAccessibleName(self.tr("Fix Fedora problems"))
         self.setAccessibleDescription(self.tr("Choose a symptom, review findings, and follow one safe next step."))
+
+        self._dashboard = None
+        self.observations = Card(self.tr("Local observations"), self.tr("Waiting for fresh readings…"))
+        self.observations.setObjectName("healthLocalObservations")
+        self.observations.description_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.observation_details = DetailsDisclosure(summary=self.tr("Measurements and comparison"))
+        self.observations.add_widget(self.observation_details)
+        self.scaffold.content_layout.insertWidget(0, self.observations)
+        self.observations.hide()
 
         check_card = Card(
             self.tr("System Check & Health Trends"),
@@ -60,6 +74,75 @@ class FixWorkflowPage(TroubleshootWidget):
         self.health_notice.setObjectName("healthActionNotice")
         maintenance.add_widget(self.health_notice)
         self.scaffold.add_widget(maintenance)
+
+    def set_dashboard_controller(self, controller) -> None:
+        if self._dashboard is controller:
+            return
+        if self._dashboard is not None:
+            self._dashboard.snapshotReady.disconnect(self._show_observations)
+            self._dashboard.set_consumer_active("health", False)
+        self._dashboard = controller
+        self.observations.setVisible(controller is not None)
+        if controller is not None:
+            controller.snapshotReady.connect(self._show_observations)
+            self._watch_dashboard(self.isVisible())
+
+    def _watch_dashboard(self, active: bool) -> None:
+        if self._dashboard is not None:
+            self._dashboard.set_consumer_active("health", active)
+            if active:
+                self._show_observations(self._dashboard.latest_snapshot)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self._watch_dashboard(True)
+
+    def hideEvent(self, event) -> None:
+        self._watch_dashboard(False)
+        super().hideEvent(event)
+
+    def cleanup(self) -> None:
+        self.set_dashboard_controller(None)
+        super().cleanup()
+
+    def _show_observations(self, snapshot) -> None:
+        if not self.isVisible():
+            return
+        now = time.time()
+        if not isinstance(snapshot, DashboardSnapshot) or not 0 <= now - snapshot.collected_at <= MAX_GAP:
+            self.observations.set_heading(self.tr("Local observations"), self.tr("Waiting for fresh readings…"))
+            self.observation_details.set_details("")
+            return
+        history = snapshot.maintenance.get("adaptive", {})
+        findings = [item for item in all_insights({"adaptive": history}, now=now) if item.id.startswith("adaptive-")]
+        details = [self.tr("Local comparisons use two recent periods and at least six earlier periods under similar conditions."),
+                   self.tr("Only completed summaries are stored locally for up to 30 days.")]
+        if history.get("status") == "unavailable":
+            details = [self.tr("Local history is unavailable. Live measurements are still shown.")]
+        if history.get("profile"):
+            details.append(self.tr("Platform profile · {}").format(history["profile"]))
+        for item in findings:
+            details.extend(["", item.title, item.why, *(f"{e.label} · {e.value}" for e in item.evidence)])
+        live = []
+        details.append("")
+        for metric in sorted(snapshot.metrics, key=lambda m: m.id):
+            if metric.group not in {"cpu", "memory", "temperature", "battery"} or metric.id == "battery.none":
+                continue
+            if metric.status != "ready" or metric.sampled_at is None or not 0 <= now - metric.sampled_at <= MAX_GAP or metric.value is None:
+                details.append(f"{metric.label} · {metric.reason or self.tr('No fresh reading')}")
+                continue
+            text = f"{metric.label} {metric.value:.1f}{metric.unit}"
+            if metric.group in {"cpu", "memory"} or metric.group == "battery" and not metric.id.endswith(".health"):
+                live.append(text)
+            stamp = time.strftime("%H:%M:%S", time.localtime(metric.sampled_at))
+            details.append(" · ".join(filter(None, (text, metric.detail, stamp, metric.source))))
+        title = findings[0].title if findings else self.tr("Local observations")
+        summary = findings[0].why if findings else "   ·   ".join(live) or self.tr("Waiting for fresh readings…")
+        self.observations.set_heading(title, summary)
+        scroll = self.observation_details.details.verticalScrollBar()
+        position = scroll.value()
+        self.observation_details.set_details("\n".join(details))
+        scroll.setValue(position)
 
     def set_health_notice(self, kind: str, title: str, message: str) -> None:
         self.health_notice.set_notice(kind, title, message)

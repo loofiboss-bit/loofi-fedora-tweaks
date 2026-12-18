@@ -1,6 +1,7 @@
 # Loofi Fedora Tweaks — Administration Guide
 
-> Current release: v37.1.0 "Nexus" (Fedora 44 and Fedora 45); physical desktop and assistive-technology validation remains separately documented.
+> Harmony prioritizes Fedora 45 and Plasma 6. See the
+> [verification record](releases/RELEASE-NOTES-v39.1.0.md) for tested environments.
 
 This guide is for Fedora administrators who need repeatable diagnostics and a
 clear boundary around system changes.

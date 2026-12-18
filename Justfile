@@ -13,12 +13,8 @@ default:
 # Project paths
 src_root := "loofi-fedora-tweaks"
 test_dir := "tests"
+verify_python := if path_exists(".venv/bin/python") == "true" { ".venv/bin/python" } else { "python3" }
 
-# Thresholds (single source of truth — CI workflows read these)
-# V27 gates the maintained Fedora Maintenance Core at 85%. The planned
-# 90% repository-wide target is deferred to the next release; the complete
-# test suite still runs every compatibility module.
-coverage_min := "85"
 max_line_length := "150"
 flake8_ignore := "E501,W503,E402,E722,E203"
 
@@ -55,8 +51,7 @@ test-method PATH:
 test-coverage:
     PYTHONPATH={{src_root}} python -m pytest {{test_dir}}/ -v \
         --cov={{src_root}} \
-        --cov-report=term-missing \
-        --cov-fail-under={{coverage_min}}
+        --cov-report=term-missing
 
 # Run tests in Linux via WSL (optional alternative backend)
 test-linux-wsl *ARGS:
@@ -70,13 +65,9 @@ test-linux-docker *ARGS:
 test-linux *ARGS:
     pwsh -File scripts/run_linux_tests.ps1 -Backend auto -TestArgs "{{ARGS}}"
 
-# Run tests and output JUnit XML (for CI)
+# Run the shared safety and regression selection with a JUnit report
 test-ci:
-    PYTHONPATH={{src_root}} python -m pytest {{test_dir}}/ -v --tb=short \
-        --cov={{src_root}} \
-        --cov-report=term-missing \
-        --cov-fail-under={{coverage_min}} \
-        --junitxml=test-results.xml
+    {{verify_python}} scripts/verify_changes.py --junitxml=test-results.xml
 
 # Build the current RPM and run native KDE/AT-SPI workflows in the isolated
 # Fedora VM. Host prerequisites are checked before any build or VM operation.
@@ -120,24 +111,19 @@ typecheck:
 pre-commit:
     pre-commit run --all-files
 
-# Full verification (lint + typecheck + tests + coverage)
+# Select changes against HEAD, or set TEST_BASE to the integration base.
 verify:
-    @echo "=== Lint ==="
-    just lint
-    @echo ""
-    @echo "=== Type Check ==="
-    just typecheck
-    @echo ""
-    @echo "=== Architecture ==="
+    {{verify_python}} scripts/verify_changes.py
+
+# Inspect the selected checks without running them.
+verify-list:
+    {{verify_python}} scripts/verify_changes.py --list
+
+# Exercise every maintained area before preparing a candidate.
+verify-release:
+    {{verify_python}} scripts/verify_changes.py --release
     just validate-architecture
-    @echo ""
-    @echo "=== Product catalog and version ==="
     just check-product-catalog
-    @echo ""
-    @echo "=== Tests + Coverage ==="
-    just test-coverage
-    @echo ""
-    @echo "=== All checks passed ==="
 
 # ============================================================
 #  Build & Package
@@ -191,7 +177,7 @@ version:
 # ============================================================
 
 # Full release preparation (verify + architecture + packaging)
-release-prep: verify validate-architecture check-packaging
+release-prep: verify-release check-packaging
     @echo "Release preparation complete."
 
 # ============================================================

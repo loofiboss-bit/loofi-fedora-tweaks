@@ -265,6 +265,12 @@ class TweaksPage(QWidget, PluginInterface):
             inspect_action = QAction(self.tr("Check current value"), menu)
             inspect_action.triggered.connect(lambda _checked=False, item=tweak.id: self.inspectRequested.emit(item))
             menu.addAction(inspect_action)
+            history = menu.addAction(self.tr("View previous change in Activity"))
+            if history is not None:
+                history.triggered.connect(lambda _checked=False, button=restore:
+                                          self.activityRequested.emit(str(button.property("sourceRunId") or "")))
+                menu.aboutToShow.connect(lambda action=history, button=restore:
+                                         action.setVisible(bool(button.property("sourceRunId"))))
             menu.addSeparator()
             self._restore_buttons[tweak.id] = restore
             reset = QPushButton(self.tr("Use Loofi standard value"))
@@ -279,6 +285,8 @@ class TweaksPage(QWidget, PluginInterface):
             menu.addAction(reset_action)
             details_action = QWidgetAction(menu)
             details = QLabel(self.tr("Setting ID: %1\nLoofi standard: %2\nScope: %3").replace("%1", tweak.id).replace("%2", self._label_for(tweak.id, default_for(tweak))).replace("%3", self.tr("System") if tweak.system_wide else self.tr("Current user")))
+            if tweak.effect_hint:
+                details.setText(details.text() + "\n" + self.tr(tweak.effect_hint))
             details.setWordWrap(True)
             details.setMargin(12)
             details_action.setDefaultWidget(details)
@@ -665,6 +673,10 @@ class TweaksPage(QWidget, PluginInterface):
                 and any(value == default for value, _label in state.choices)
                 and not values_equal(state.tweak.id, state.value, default)
             )
+            if is_changed:
+                row.value_label.setText(row.value_label.text() + self.tr(" · Loofi standard: %1").replace(
+                    "%1", self._label_for(state.tweak.id, default)
+                ))
             reset = self._reset_buttons[state.tweak.id]
             reset.setProperty("ready", is_changed)
             reset.setEnabled(is_changed and not self._busy)
@@ -867,9 +879,7 @@ class TweaksPage(QWidget, PluginInterface):
                 self.profile_library_view.focus_entries()
             return True
         if key in self._rows:
-            self.set_subview("settings", load_profiles=False)
-            self._rows[key][1].setFocus()
-            return True
+            return self.focus_tweak(key)
         self.set_subview("settings", load_profiles=False)
         self.search_input.setFocus()
         return key in {"tune", "tweaks", "desktop"}

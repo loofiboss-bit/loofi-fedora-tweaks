@@ -273,5 +273,31 @@ class TestGlobalSearchModel(unittest.TestCase):
                 self.assertEqual(results[0].route_id, "fix")
 
 
+class NaturalLanguageSearchTests(unittest.TestCase):
+    def test_phrase_targets_are_specific_and_read_only(self):
+        context = NavigationContext(capabilities=frozenset({"fedora", "desktop:kde", "dnf5"}))
+        search = GlobalSearchModel(context)
+        examples = {
+            "How do I open folders with one click?": "tweak:kde-single-click",
+            "Turn off single click": "tweak:kde-single-click",
+            "reverse trackpad scrolling": "tweak:kde-touchpad-natural-scroll",
+            "Why is my battery draining?": "symptom:battery_problem",
+            "Why is my laptop running slowly?": "symptom:system_slow",
+            "How do I free up disk space?": "symptom:storage_pressure",
+        }
+        for phrase, target in examples.items():
+            with self.subTest(phrase=phrase):
+                hit = search.search(phrase)[0]
+                self.assertEqual(hit.id, target)
+                self.assertIsNone(hit.action_id)
+                self.assertEqual(search.search(phrase, limit=1), (hit,))
+
+    def test_paraphrases_stay_in_scope(self):
+        search = GlobalSearchModel(NavigationContext(capabilities=frozenset({"desktop:gnome"})))
+        self.assertEqual(search.search("open files with one click")[0].tweak_id, "gnome-files-click-policy")
+        self.assertFalse(any(row.tweak_id for row in search.search("one click", search_filter=SearchFilter.ACTIONS)))
+        self.assertFalse(search.search("a totally unrelated nonsensephrase"))
+
+
 if __name__ == "__main__":
     unittest.main()

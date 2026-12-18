@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
+import re
 
 from .destinations import get_destination
 from .manifest import NavigationRoute, all_routes, resolve
@@ -19,7 +20,6 @@ from core.actions.catalog import ActionCatalog
 from core.tasks import TaskArea, TaskCatalog, TaskContext, TaskExecutionMode
 from core.tasks.guides import GUIDES
 from core.tasks.tweaks import TWEAKS
-from core.troubleshooting.profiles import all_profiles
 
 
 class SearchFilter(Enum):
@@ -87,6 +87,30 @@ _ACTION_ALIASES: dict[str, tuple[str, ...]] = {
 }
 
 
+# Tokens are used only to rank already-visible destinations. They can never
+# supply a target value, start a check or grant approval.
+_FILLER = frozenset("how why do does can could would i my the is are a an to with for please make me in".split())
+_WORDS = {
+    "one": "single", "two": "double", "trackpad": "touchpad", "scroll": "scrolling",
+    "folders": "folder", "files": "file", "clicks": "click", "programs": "apps",
+    "program": "app", "wifi": "network", "wireless": "network", "drains": "draining",
+    "overheating": "hot", "laptop": "computer", "pc": "computer", "slowly": "slow",
+    "updates": "update", "updating": "update", "failed": "fail", "fails": "fail",
+}
+_SETTING_TERMS = {
+    "kde-single-click": ("single click double click open folder file turn on off enable disable",),
+    "gnome-files-click-policy": ("single click double click open folder file turn on off enable disable",),
+    "kde-touchpad-natural-scroll": ("reverse invert direction touchpad scrolling natural turn on off enable disable",),
+    "gnome-touchpad-natural-scroll": ("reverse invert direction touchpad scrolling natural turn on off enable disable",),
+    "power-profile": ("save battery power saving mode performance balanced",),
+}
+
+
+def _terms(text: str) -> tuple[str, ...]:
+    words = re.findall(r"[^\W_]+", text.casefold().replace("wi-fi", "wifi"))
+    return tuple(_WORDS.get(word, word) for word in words if word not in _FILLER)
+
+
 class GlobalSearchModel:
     """Build and query the single policy-backed application discovery index."""
 
@@ -103,6 +127,7 @@ class GlobalSearchModel:
         context_provided = context is not None
         self._context = context or NavigationContext()
         self._configured_quick_actions = configured_quick_actions
+        self._word_index: dict[str, frozenset[str]] = {}
         self._results = self._build_results()
         self._task_results = self._build_task_results() if context_provided else ()
         self._tweak_results = self._build_tweak_results() if context_provided else ()
@@ -128,10 +153,15 @@ class GlobalSearchModel:
     @staticmethod
     def _build_symptom_results() -> tuple[SearchResult, ...]:
         """Expose each closed, read-only Health profile through ordinary search."""
+        from core.troubleshooting.profiles import all_profiles
+
         aliases = {
+            "system_slow": ("computer running slow hot high temperature cpu usage performance",),
+            "storage_pressure": ("low disk space full free storage clean up",),
+            "updates_failed": ("system update fail error stuck",),
             "application_failed": ("app", "application", "launch", "start"),
             "network_problem": ("internet", "connection", "networkmanager", "route", "dns", "resolver"),
-            "battery_problem": ("battery", "power", "energy", "charging", "ac adapter"),
+            "battery_problem": ("battery", "power", "energy", "charging", "ac adapter", "battery draining fast quickly losing charge short life"),
             "display_problem": ("display", "screen", "monitor", "dock", "docking", "resolution", "scale"),
             "input_problem": ("keyboard", "mouse", "touchpad", "trackpad", "pointer"),
             "printer_problem": ("printer", "printing", "print queue", "cups", "jobs"),
@@ -195,6 +225,7 @@ class GlobalSearchModel:
                 continue
             keywords = tuple(dict.fromkeys((
                 tweak.id, tweak.group, tweak.desktop, *tweak.search_terms,
+                *_SETTING_TERMS.get(tweak.id, ()),
                 *(("cursor", "pointer") if "mouse" in tweak.id or "pointer" in tweak.id or tweak.id in {"kde-focus-policy", "kde-tap-to-click"} else ()),
             )))
             results.append(SearchResult(
@@ -220,9 +251,19 @@ class GlobalSearchModel:
         """Return deterministic relevance-ranked results for ``query``."""
         candidates = self.all_results(search_filter)
         normalized_query = " ".join(str(query or "").casefold().split())
+        terms = _terms(normalized_query)
         scored: list[tuple[int, SearchResult]] = []
         for result in candidates:
             score = self._score(result, normalized_query)
+            if not score and terms:
+                # Ordinary literal hits always win over a paraphrase.
+                words = self._word_index.get(result.id)
+                if words is None:
+                    fields = (result.label, result.description, result.destination_label, *result.keywords)
+                    words = frozenset(_terms(" ".join(fields)))
+                    self._word_index[result.id] = words
+                if all(word in words for word in terms):
+                    score = 15 if result.tweak_id or result.symptom_profile_id else 10
             if score > 0:
                 scored.append((score, result))
         scored.sort(

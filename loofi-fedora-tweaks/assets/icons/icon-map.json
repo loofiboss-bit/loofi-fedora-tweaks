@@ -1,4 +1,9 @@
 {
+  "sidebar": "assets/icons/svg/sidebar.svg",
+  "battery": "assets/icons/svg/battery.svg",
+  "temperature": "assets/icons/svg/temperature.svg",
+  "blueprint": "assets/icons/svg/blueprint.svg",
+  "tweaks": "assets/icons/svg/tweaks.svg",
   "overview-dashboard": "assets/icons/svg/overview-dashboard.svg",
   "packages-software": "assets/icons/svg/packages-software.svg",
   "hardware-performance": "assets/icons/svg/hardware-performance.svg",
