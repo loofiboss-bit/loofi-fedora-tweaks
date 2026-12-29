@@ -1,14 +1,16 @@
 # Loofi Fedora Tweaks
 
-The **39.1.0 Harmony** release brings compact monitoring, local Health
-comparisons and portable Blueprints with local revision history to the control center.
-Fedora 45 and Plasma 6 are the primary target. See [Getting Started](Getting-Started)
-for a walkthrough and [Testing](Testing) for the evidence policy.
+The **39.2.0 Harmony** release delivers refined borders, crisp 100–200% HiDPI
+scaling, human-readable Overview summaries, a Security activity log fix,
+expanded Swedish (`sv`) translations, compact monitoring, local Health
+comparisons, and portable Blueprints with local revision history. Fedora 45 and
+KDE Plasma 6 are the primary target. See [Getting Started](Getting-Started) for
+a walkthrough and [Testing](Testing) for the evidence policy.
 
 Check [GitHub Releases](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases)
 for published versions.
 
-**Previous releases:** [v36.2.0 Blueprint](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v36.2.0), [v36.1.0 Blueprint](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v36.1.0), [v35.0.0 Everyday](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v35.0.0), and [v33.0.1 Concord](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v33.0.1).
+**Previous releases:** [v39.1.0 Harmony](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v39.1.0), [v38.1.0 Nexus](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v38.1.0), [v37.1.1 Nexus](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v37.1.1), [v36.2.0 Blueprint](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v36.2.0), and [v35.0.0 Everyday](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v35.0.0).
 
 ![Loofi Fedora Tweaks Overview](images/overview.png)
 

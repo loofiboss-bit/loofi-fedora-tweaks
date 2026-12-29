@@ -1,75 +1,79 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="title desc">
-  <title id="title">Loofi Fedora Tweaks — v39.1.0 Harmony</title>
-  <desc id="desc">Control center for Fedora 44 and 45 across KDE Plasma 6 and GNOME with My Fedora configuration, verified tweaks, and safe updates.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-labelledby="title desc">
+  <title id="title">Loofi Fedora Tweaks — v39.2.0 Harmony</title>
+  <desc id="desc">Native PyQt6 control center and read-first CLI for Fedora 44 and 45 across KDE Plasma 6 and GNOME with 84 verified tweaks, Blueprints, 16 health checks, 100-200% HiDPI scaling, and English/Swedish localization.</desc>
   <defs>
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0E1320"/>
-      <stop offset="55%" stop-color="#161D31"/>
-      <stop offset="100%" stop-color="#1E2547"/>
+      <stop offset="0%" stop-color="#0B101D"/>
+      <stop offset="50%" stop-color="#141B2F"/>
+      <stop offset="100%" stop-color="#1E2448"/>
     </linearGradient>
-    <radialGradient id="violetGlow" cx="85%" cy="18%" r="55%">
-      <stop offset="0%" stop-color="#6B5CE7" stop-opacity="0.34"/>
-      <stop offset="60%" stop-color="#3F6AE0" stop-opacity="0.10"/>
+    <radialGradient id="violetGlow" cx="82%" cy="16%" r="58%">
+      <stop offset="0%" stop-color="#7C6CF6" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#4A68E8" stop-opacity="0.12"/>
       <stop offset="100%" stop-color="#141823" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="blueGlow" cx="14%" cy="85%" r="48%">
-      <stop offset="0%" stop-color="#3C8CE7" stop-opacity="0.24"/>
-      <stop offset="100%" stop-color="#0E1320" stop-opacity="0"/>
+    <radialGradient id="blueGlow" cx="12%" cy="88%" r="50%">
+      <stop offset="0%" stop-color="#3C8CE7" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#0B101D" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="iconBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1A2138"/>
-      <stop offset="55%" stop-color="#283568"/>
-      <stop offset="100%" stop-color="#5372E6"/>
+      <stop offset="0%" stop-color="#1B223C"/>
+      <stop offset="55%" stop-color="#2D3C76"/>
+      <stop offset="100%" stop-color="#5B75F0"/>
     </linearGradient>
     <linearGradient id="iconBorder" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#7B74EB"/>
+      <stop offset="0%" stop-color="#A59AFF"/>
       <stop offset="100%" stop-color="#6FB1FF"/>
     </linearGradient>
     <linearGradient id="accentRule" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#8A80F8"/>
-      <stop offset="50%" stop-color="#51A2DA"/>
+      <stop offset="0%" stop-color="#A59AFF"/>
+      <stop offset="55%" stop-color="#51A2DA"/>
       <stop offset="100%" stop-color="#51A2DA" stop-opacity="0"/>
     </linearGradient>
+    <linearGradient id="panelBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1B2338" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#141A2B" stop-opacity="0.96"/>
+    </linearGradient>
     <clipPath id="cardClip">
-      <rect x="8" y="8" width="1184" height="304" rx="22"/>
+      <rect x="8" y="8" width="1184" height="344" rx="22"/>
     </clipPath>
   </defs>
 
   <g clip-path="url(#cardClip)">
-    <rect x="8" y="8" width="1184" height="304" rx="22" fill="url(#bgGrad)"/>
-    <rect x="8" y="8" width="1184" height="304" rx="22" fill="url(#violetGlow)"/>
-    <rect x="8" y="8" width="1184" height="304" rx="22" fill="url(#blueGlow)"/>
+    <rect x="8" y="8" width="1184" height="344" rx="22" fill="url(#bgGrad)"/>
+    <rect x="8" y="8" width="1184" height="344" rx="22" fill="url(#violetGlow)"/>
+    <rect x="8" y="8" width="1184" height="344" rx="22" fill="url(#blueGlow)"/>
 
-    <!-- Subtle Blueprint grid lines on the right -->
-    <g stroke="#83B9FF" stroke-width="1" opacity="0.08">
-      <line x1="920" y1="8" x2="920" y2="312"/>
-      <line x1="980" y1="8" x2="980" y2="312"/>
-      <line x1="1040" y1="8" x2="1040" y2="312"/>
-      <line x1="1100" y1="8" x2="1100" y2="312"/>
-      <line x1="1160" y1="8" x2="1160" y2="312"/>
-      <line x1="860" y1="72" x2="1192" y2="72"/>
-      <line x1="860" y1="132" x2="1192" y2="132"/>
-      <line x1="860" y1="192" x2="1192" y2="192"/>
-      <line x1="860" y1="252" x2="1192" y2="252"/>
+    <!-- Subtle technical grid backdrop -->
+    <g stroke="#83B9FF" stroke-width="1" opacity="0.06">
+      <line x1="800" y1="8" x2="800" y2="352"/>
+      <line x1="860" y1="8" x2="860" y2="352"/>
+      <line x1="920" y1="8" x2="920" y2="352"/>
+      <line x1="980" y1="8" x2="980" y2="352"/>
+      <line x1="1040" y1="8" x2="1040" y2="352"/>
+      <line x1="1100" y1="8" x2="1100" y2="352"/>
+      <line x1="1160" y1="8" x2="1160" y2="352"/>
+      <line x1="760" y1="72" x2="1192" y2="72"/>
+      <line x1="760" y1="132" x2="1192" y2="132"/>
+      <line x1="760" y1="192" x2="1192" y2="192"/>
+      <line x1="760" y1="252" x2="1192" y2="252"/>
+      <line x1="760" y1="312" x2="1192" y2="312"/>
     </g>
-    <g fill="none" stroke="#A59AFF" opacity="0.18">
-      <circle cx="1045" cy="156" r="108" stroke-width="1.2" stroke-dasharray="6 6"/>
-      <circle cx="1045" cy="156" r="68" stroke-width="1"/>
-      <circle cx="1045" cy="156" r="24" stroke-width="1.2"/>
+    <g fill="none" stroke="#A59AFF" opacity="0.14">
+      <circle cx="1065" cy="175" r="112" stroke-width="1.2" stroke-dasharray="5 7"/>
+      <circle cx="1065" cy="175" r="72" stroke-width="1"/>
     </g>
   </g>
 
-  <rect x="8" y="8" width="1184" height="304" rx="22" fill="none" stroke="#2D3A58" stroke-width="1.5"/>
+  <rect x="8" y="8" width="1184" height="344" rx="22" fill="none" stroke="#314166" stroke-width="1.5"/>
 
-  <!-- Brand Emblem (matching loofi-fedora-tweaks.png squircle + gear & wrench) -->
-  <g transform="translate(64, 96)">
-    <rect x="0" y="0" width="128" height="128" rx="28" fill="url(#iconBg)" stroke="url(#iconBorder)" stroke-width="2.5"/>
-    <g transform="translate(64, 64)">
-      <!-- 8-tooth precision gear centered at (0, 0) -->
-      <path d="M -8 -48 L 8 -48 L 11 -37 A 34 34 0 0 1 19 -33 L 29 -39 L 40 -28 L 34 -18 A 34 34 0 0 1 38 -10 L 48 -7 L 48 9 L 37 12 A 34 34 0 0 1 33 20 L 39 30 L 28 41 L 18 35 A 34 34 0 0 1 10 39 L 7 49 L -9 49 L -12 38 A 34 34 0 0 1 -20 34 L -30 40 L -41 29 L -35 19 A 34 34 0 0 1 -39 11 L -49 8 L -49 -8 L -38 -11 A 34 34 0 0 1 -34 -19 L -40 -29 L -29 -40 L -19 -34 A 34 34 0 0 1 -11 -38 Z" transform="scale(0.84)" fill="#F7F9FF"/>
-      <circle cx="0" cy="0" r="16" fill="#283568"/>
-      <!-- Diagonal open-end wrench overlay -->
-      <g transform="rotate(-45)">
+  <!-- Brand Emblem -->
+  <g transform="translate(52, 92)">
+    <rect x="0" y="0" width="120" height="120" rx="26" fill="url(#iconBg)" stroke="url(#iconBorder)" stroke-width="2.5"/>
+    <g transform="translate(60, 60)">
+      <path d="M -8 -48 L 8 -48 L 11 -37 A 34 34 0 0 1 19 -33 L 29 -39 L 40 -28 L 34 -18 A 34 34 0 0 1 38 -10 L 48 -7 L 48 9 L 37 12 A 34 34 0 0 1 33 20 L 39 30 L 28 41 L 18 35 A 34 34 0 0 1 10 39 L 7 49 L -9 49 L -12 38 A 34 34 0 0 1 -20 34 L -30 40 L -41 29 L -35 19 A 34 34 0 0 1 -39 11 L -49 8 L -49 -8 L -38 -11 A 34 34 0 0 1 -34 -19 L -40 -29 L -29 -40 L -19 -34 A 34 34 0 0 1 -11 -38 Z" transform="scale(0.80)" fill="#F7F9FF"/>
+      <circle cx="0" cy="0" r="15" fill="#283568"/>
+      <g transform="rotate(-45) scale(0.95)">
         <rect x="-27" y="-7.5" width="54" height="15" rx="7" fill="#1F2952"/>
         <circle cx="-30" cy="0" r="13" fill="#1F2952"/>
         <circle cx="30" cy="0" r="13" fill="#1F2952"/>
@@ -83,36 +87,83 @@
   </g>
 
   <!-- Eyebrow pills -->
-  <g font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.7">
-    <rect x="228" y="68" width="154" height="26" rx="13" fill="#262052" stroke="#8A80F8" stroke-width="1"/>
-    <text x="305" y="85" text-anchor="middle" fill="#D5CFFF">v39.1.0 HARMONY</text>
+  <g font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.6">
+    <rect x="200" y="54" width="154" height="26" rx="13" fill="#29215A" stroke="#A59AFF" stroke-width="1"/>
+    <text x="277" y="71" text-anchor="middle" fill="#DDD7FF">v39.2.0 HARMONY</text>
 
-    <rect x="394" y="68" width="132" height="26" rx="13" fill="#142C4F" stroke="#51A2DA" stroke-width="1"/>
-    <text x="460" y="85" text-anchor="middle" fill="#9FD6FF">FEDORA 44 &amp; 45</text>
+    <rect x="364" y="54" width="132" height="26" rx="13" fill="#132D52" stroke="#51A2DA" stroke-width="1"/>
+    <text x="430" y="71" text-anchor="middle" fill="#A6DBFF">FEDORA 44 &amp; 45</text>
 
-    <rect x="538" y="68" width="184" height="26" rx="13" fill="#19243D" stroke="#4D6188" stroke-width="1"/>
-    <text x="630" y="85" text-anchor="middle" fill="#C7D4EC">KDE PLASMA 6 · GNOME</text>
+    <rect x="506" y="54" width="182" height="26" rx="13" fill="#18233B" stroke="#4D6188" stroke-width="1"/>
+    <text x="597" y="71" text-anchor="middle" fill="#CBD7EE">KDE PLASMA 6 · GNOME</text>
+
+    <rect x="698" y="54" width="76" height="26" rx="13" fill="#143228" stroke="#63D99B" stroke-width="1"/>
+    <text x="736" y="71" text-anchor="middle" fill="#C9F7DC">EN · SV</text>
   </g>
 
   <!-- Main Heading & Tagline -->
-  <text x="228" y="152" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="46" font-weight="800" letter-spacing="-0.8" fill="#F4F7FF">Loofi Fedora Tweaks</text>
-  <text x="228" y="190" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="18.5" font-weight="400" fill="#B9C6E0">Understand your system, configure supported settings, and verify every change on Fedora.</text>
+  <text x="200" y="138" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="45" font-weight="800" letter-spacing="-0.8" fill="#F5F8FF">Loofi Fedora Tweaks</text>
+  <text x="200" y="172" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="16.5" font-weight="400" fill="#BAC8E2">Native PyQt6 control center &amp; read-first CLI for Fedora Linux.</text>
+  <text x="200" y="196" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="15.5" font-weight="400" fill="#8FA2C4">Configure desktop settings, review updates &amp; apps, and verify every change.</text>
 
   <!-- Accent Rule -->
-  <line x1="228" y1="214" x2="820" y2="214" stroke="url(#accentRule)" stroke-width="2"/>
+  <line x1="200" y1="220" x2="770" y2="220" stroke="url(#accentRule)" stroke-width="2"/>
 
-  <!-- Feature Chips -->
+  <!-- Feature Chips (2 rows for clean balance) -->
   <g font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="12.5" font-weight="600" fill="#DCE5F8">
-    <rect x="228" y="234" width="146" height="30" rx="8" fill="#1A2237" stroke="#314166" stroke-width="1"/>
-    <text x="301" y="253" text-anchor="middle">84 Verified Tweaks</text>
+    <rect x="200" y="240" width="174" height="32" rx="8" fill="#1A2237" stroke="#34456B" stroke-width="1"/>
+    <text x="287" y="260" text-anchor="middle">Blueprint v2 Configs</text>
 
-    <rect x="386" y="234" width="186" height="30" rx="8" fill="#1A2237" stroke="#314166" stroke-width="1"/>
-    <text x="479" y="253" text-anchor="middle">My Fedora Configuration</text>
+    <rect x="386" y="240" width="172" height="32" rx="8" fill="#1A2237" stroke="#34456B" stroke-width="1"/>
+    <text x="472" y="260" text-anchor="middle">AppStream &amp; Flatpak</text>
 
-    <rect x="584" y="234" width="154" height="30" rx="8" fill="#1A2237" stroke="#314166" stroke-width="1"/>
-    <text x="661" y="253" text-anchor="middle">AppStream &amp; Flatpak</text>
+    <rect x="570" y="240" width="194" height="32" rx="8" fill="#1A2237" stroke="#34456B" stroke-width="1"/>
+    <text x="667" y="260" text-anchor="middle">Zero Daemons · Polkit</text>
 
-    <rect x="750" y="234" width="176" height="30" rx="8" fill="#1A2237" stroke="#314166" stroke-width="1"/>
-    <text x="838" y="253" text-anchor="middle">Zero Daemons · Polkit</text>
+    <rect x="200" y="284" width="174" height="32" rx="8" fill="#1A2237" stroke="#34456B" stroke-width="1"/>
+    <text x="287" y="304" text-anchor="middle">Local System Insights</text>
+
+    <rect x="386" y="284" width="172" height="32" rx="8" fill="#1A2237" stroke="#34456B" stroke-width="1"/>
+    <text x="472" y="304" text-anchor="middle">Verified Readback</text>
+
+    <rect x="570" y="284" width="194" height="32" rx="8" fill="#1A2237" stroke="#34456B" stroke-width="1"/>
+    <text x="667" y="304" text-anchor="middle">DNF5 · Atomic · bootc</text>
+  </g>
+
+  <!-- Right-side "At a Glance" Summary Card -->
+  <g transform="translate(806, 48)">
+    <rect x="0" y="0" width="346" height="264" rx="16" fill="url(#panelBg)" stroke="#384970" stroke-width="1.2"/>
+
+    <!-- Card Header -->
+    <circle cx="22" cy="26" r="5" fill="#63D99B"/>
+    <text x="36" y="30" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="11.5" font-weight="700" letter-spacing="0.8" fill="#B0BDD2">AT A GLANCE · HARMONY</text>
+    <line x1="16" y1="44" x2="330" y2="44" stroke="#2B3754" stroke-width="1"/>
+
+    <!-- 2x2 Stat Grid -->
+    <g font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif">
+      <!-- Tile 1 -->
+      <rect x="16" y="58" width="150" height="72" rx="10" fill="#1F2942" stroke="#314166" stroke-width="1"/>
+      <text x="30" y="90" font-size="26" font-weight="800" fill="#A59AFF">84</text>
+      <text x="30" y="114" font-size="12" font-weight="500" fill="#B8C5DC">Verified tweaks</text>
+
+      <!-- Tile 2 -->
+      <rect x="180" y="58" width="150" height="72" rx="10" fill="#1F2942" stroke="#314166" stroke-width="1"/>
+      <text x="194" y="90" font-size="26" font-weight="800" fill="#83B9FF">16</text>
+      <text x="194" y="114" font-size="12" font-weight="500" fill="#B8C5DC">Health diagnostics</text>
+
+      <!-- Tile 3 -->
+      <rect x="16" y="142" width="150" height="72" rx="10" fill="#1F2942" stroke="#314166" stroke-width="1"/>
+      <text x="30" y="174" font-size="26" font-weight="800" fill="#63D99B">7</text>
+      <text x="30" y="198" font-size="12" font-weight="500" fill="#B8C5DC">Everyday views</text>
+
+      <!-- Tile 4 -->
+      <rect x="180" y="142" width="150" height="72" rx="10" fill="#1F2942" stroke="#314166" stroke-width="1"/>
+      <text x="194" y="174" font-size="22" font-weight="800" fill="#F2C14E">100–200%</text>
+      <text x="194" y="198" font-size="12" font-weight="500" fill="#B8C5DC">HiDPI &amp; themes</text>
+    </g>
+
+    <!-- Bottom CLI strip -->
+    <rect x="16" y="226" width="314" height="24" rx="6" fill="#121829" stroke="#2B3754" stroke-width="1"/>
+    <text x="28" y="242" font-family="monospace" font-size="11.5" fill="#9FB6DB">$ sudo dnf install loofi-fedora-tweaks</text>
   </g>
 </svg>

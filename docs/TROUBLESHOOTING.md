@@ -1,6 +1,6 @@
 # Loofi Fedora Tweaks — Troubleshooting
 
-> Current release: v37.1.0 "Nexus" (2026-12-11). See [v37.1.0 release notes](releases/RELEASE-NOTES-v37.1.0.md); physical desktop and screen-reader validation remain separately documented.
+> Current release: v39.2.0 "Harmony" (2026-12-29). See [v39.2.0 release notes](releases/RELEASE-NOTES-v39.2.0.md); physical desktop and screen-reader validation remain separately documented.
 
 Use this guide when the application or one of its Fedora checks is unavailable.
 Loofi reports missing capabilities explicitly and does not guess a desktop,

@@ -1,5 +1,5 @@
 ### [Loofi Fedora Tweaks](Home)
-**v37.1.0 "Nexus"**
+**v39.2.0 "Harmony"**
 
 ---
 

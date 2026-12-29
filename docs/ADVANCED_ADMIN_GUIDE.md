@@ -1,7 +1,7 @@
 # Loofi Fedora Tweaks — Administration Guide
 
 > Harmony prioritizes Fedora 45 and Plasma 6. See the
-> [verification record](releases/RELEASE-NOTES-v39.1.0.md) for tested environments.
+> [release notes](releases/RELEASE-NOTES-v39.2.0.md) for tested environments.
 
 This guide is for Fedora administrators who need repeatable diagnostics and a
 clear boundary around system changes.

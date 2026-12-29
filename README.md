@@ -1,11 +1,12 @@
 <p align="center">
-  <img src="docs/images/readme-banner.svg" alt="Loofi Fedora Tweaks — v39.1.0 Harmony" width="100%"/>
+  <img src="docs/images/readme-banner.svg" alt="Loofi Fedora Tweaks — v39.2.0 Harmony" width="100%"/>
 </p>
 
 <p align="center">
-  <a href="docs/releases/RELEASE-NOTES-v39.1.0.md"><img src="https://img.shields.io/badge/Release-v39.1.0_Harmony-6B5CE7?style=for-the-badge&logo=github" alt="Release v39.1.0 Harmony"/></a>
+  <a href="https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v39.2.0"><img src="https://img.shields.io/badge/Release-v39.2.0_Harmony-6B5CE7?style=for-the-badge&logo=github" alt="Release v39.2.0 Harmony"/></a>
   <a href="https://github.com/loofiboss-bit/loofi-fedora-tweaks/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/loofiboss-bit/loofi-fedora-tweaks/ci.yml?branch=master&style=for-the-badge&logo=githubactions&label=CI" alt="CI"/></a>
   <a href="https://copr.fedorainfracloud.org/coprs/loofitheboss/loofi-fedora-tweaks/"><img src="https://img.shields.io/badge/COPR-Fedora_44_%26_45-3C6DF0?style=for-the-badge&logo=fedora&logoColor=white" alt="COPR Fedora 44 and 45"/></a>
+  <a href="https://github.com/loofiboss-bit/loofi-fedora-tweaks/wiki"><img src="https://img.shields.io/badge/Docs-GitHub_Wiki-51A2DA?style=for-the-badge&logo=readthedocs&logoColor=white" alt="GitHub Wiki"/></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-2EA043?style=for-the-badge" alt="MIT License"/></a>
 </p>
 
@@ -47,16 +48,15 @@ Expand **Tools** in the sidebar footer group for **System**, **Storage**,
 **Network**, **Security**, and **Logs**, or press `Ctrl+K` anywhere to jump to a
 setting, profile, guide, or symptom without changing system state.
 
-## What's new in v39.1.0 "Harmony"
+## What's new in v39.2.0 "Harmony"
 
-Harmony targets Fedora 45 and KDE Plasma 6. See the [verification record](docs/releases/RELEASE-NOTES-v39.1.0.md) for what was tested.
+Harmony targets Fedora 45 and KDE Plasma 6. See the [v39.2.0 release notes](docs/releases/RELEASE-NOTES-v39.2.0.md) for what changed and what was verified.
 
-- **Start with Overview.** Read compact hardware trends, open the evidence behind a suggestion or jump to Smart Start. Health compares similar local observations when enough history exists.
-- **Find a setting.** Press Ctrl+K and try “open folders with one click”. Search only navigates. Choosing a personal value applies it immediately and Loofi checks the saved result.
-- **Adapt a Blueprint.** Keep the original, save a local variant and compare chronological revisions. Restoring a revision creates a new library entry. Applying it requires a separate review.
-- **Review software.** Filter and select across pages in Apps. Check update sources independently, and inspect verification and recovery in Activity.
+- **Crisp controls, unified borders & 100–200% HiDPI scaling.** Fixed header `Guide:` menu-button text overlap with a clean divider and font-metric elision, unified subtle surface outlines vs interactive control borders, highlighted Tweaks `Settings`/`Profiles` toggles, and replaced rigid fixed-size dialogs/toasts with scalable layouts verified across 1,044 offscreen states (`100%`, `150%`, `200%`, and enlarged text).
+- **Clearer everyday Overview & Security reliability.** Replaced raw internal update/activity slugs with human-readable summaries (e.g. `Window translucency`, `KDE Plasma`), added hairline dividers in `Next steps` and `Maintenance`, made `Everyday guides` compact, expanded `Health` symptom cards to 3 columns on wide windows, and fixed the `Security` activity log crash with inline Firewall status feedback.
+- **Full Harmony workflows.** Compact live hardware trends, natural `Ctrl+K` search, portable Blueprint revisions with drift comparison, scoped Flatpak/RPM reviews, and expanded Swedish (`sv.qm`) localization alongside English.
 
-The [user guide](docs/USER_GUIDE.md) covers the GUI and read-only CLI reports.
+The [user guide](docs/USER_GUIDE.md) and [GitHub Wiki](https://github.com/loofiboss-bit/loofi-fedora-tweaks/wiki) cover the GUI and read-only CLI reports.
 
 ### My Fedora configuration
 

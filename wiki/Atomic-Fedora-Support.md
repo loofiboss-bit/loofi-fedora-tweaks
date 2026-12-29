@@ -1,4 +1,4 @@
-# Atomic & Immutable Fedora Guide — v37.1.0 "Nexus"
+# Atomic & Immutable Fedora Guide — v39.2.0 "Harmony"
 
 Loofi Fedora Tweaks natively understands Fedora's immutable desktop variants, including **Fedora Silverblue** (GNOME), **Fedora Kinoite** (KDE Plasma), **Fedora Sericea** (Sway), **Fedora Onyx** (Budgie), and containerized **bootc** systems.
 
