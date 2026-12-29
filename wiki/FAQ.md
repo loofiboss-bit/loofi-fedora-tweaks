@@ -1,4 +1,4 @@
-# Frequently Asked Questions (FAQ) — v37.1.0 "Nexus"
+# Frequently Asked Questions (FAQ) — v39.2.0 "Harmony"
 
 ---
 

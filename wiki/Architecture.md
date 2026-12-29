@@ -1,4 +1,4 @@
-# Architecture — v37.1.0 "Nexus"
+# Architecture — v39.2.0 "Harmony"
 
 Loofi Fedora Tweaks is structured as a layered, modular desktop application with clean boundaries between UI presentation, domain logic, system service probing, and execution authority.
 

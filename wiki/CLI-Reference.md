@@ -1,4 +1,4 @@
-# CLI Reference — v37.1.0 "Nexus"
+# CLI Reference — v39.2.0 "Harmony"
 
 The CLI is a bounded, read-first companion to the GUI. It accepts registered
 commands and typed parameters only; it never evaluates arbitrary shell text or

@@ -1,4 +1,4 @@
-# Troubleshooting Runbooks — v37.1.0 "Nexus"
+# Troubleshooting Runbooks — v39.2.0 "Harmony"
 
 When experiencing issues with Loofi Fedora Tweaks or underlying system services, follow these diagnostic runbooks. Loofi is built to fail closed: when a capability is missing or unverified, it reports the exact reason rather than guessing.
 

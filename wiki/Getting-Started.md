@@ -1,6 +1,6 @@
 # Loofi Fedora Tweaks — Getting Started
 
-> This guide includes v39.1.0 Harmony features for Fedora 45 and Plasma 6.
+> This guide includes v39.2.0 Harmony features for Fedora 45 and Plasma 6.
 > Check your installed version with `loofi-fedora-tweaks --version`.
 
 <!-- Canonical source mirrored byte-for-byte to wiki/Getting-Started.md. -->

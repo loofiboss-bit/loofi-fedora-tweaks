@@ -12,6 +12,7 @@ and is not.
 - [Verified operations](VERIFIED_MAINTENANCE.md) — how changes are authorized, verified, and recovered
 - [State integrity](STATE_INTEGRITY.md) — durable state, migrations, and privacy
 - [Flatpak updates](FLATPAK_UPDATES.md) — installation-bound candidate review, verification, and maintenance
+- [v39.2.0 Harmony](releases/RELEASE-NOTES-v39.2.0.md) — UI/UX polish, unified borders, 100–200% scaling, Security log fix, and Swedish localization
 - [v39.1.0 Harmony](releases/RELEASE-NOTES-v39.1.0.md) — local verification, performance and limitations
 - [v38.1.0 Nexus release notes](releases/RELEASE-NOTES-v38.1.0.md) — Smart Start, reviewed plans, Blueprint, maintenance and Fedora 45 VM results
 - [v37.1.1 Nexus patch notes](releases/RELEASE-NOTES-v37.1.1.md) — COPR publishing correction

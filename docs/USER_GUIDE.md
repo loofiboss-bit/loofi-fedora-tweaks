@@ -1,6 +1,6 @@
 # Loofi Fedora Tweaks — User Guide
 
-> [Harmony v39.1.0](releases/RELEASE-NOTES-v39.1.0.md) targets Fedora 45 and KDE Plasma 6.
+> [Harmony v39.2.0](releases/RELEASE-NOTES-v39.2.0.md) targets Fedora 45 and KDE Plasma 6.
 > Availability depends on the desktop, package backend and hardware detected locally.
 
 ## Start with a question

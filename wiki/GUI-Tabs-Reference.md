@@ -1,4 +1,4 @@
-# GUI Reference — v37.1.0 "Nexus"
+# GUI Reference — v39.2.0 "Harmony"
 
 Loofi Fedora Tweaks opens on **Overview**, unless reopening the last page is
 enabled. Seven primary Everyday destinations are always available. Selecting a

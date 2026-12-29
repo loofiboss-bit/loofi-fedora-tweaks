@@ -1,4 +1,4 @@
-# Installation Guide — v37.1.0 "Nexus"
+# Installation Guide — v39.2.0 "Harmony"
 
 Loofi Fedora Tweaks is distributed as an audited RPM package built specifically for Fedora Linux. The primary supported package channel is the official Fedora COPR repository.
 
@@ -38,8 +38,8 @@ loofi-fedora-tweaks
 
 If you prefer to install without enabling the COPR repository, download the RPM and published checksums directly from GitHub:
 
-1. Visit the [v37.1.0 Release Page](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v37.1.0).
-2. Download `loofi-fedora-tweaks-37.1.0-1.fc45.noarch.rpm` or `loofi-fedora-tweaks-37.1.0-1.fc44.noarch.rpm` matching your Fedora release.
+1. Visit the [v39.2.0 Release Page](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v39.2.0).
+2. Download `loofi-fedora-tweaks-39.2.0-1.fc45.noarch.rpm` (and verify against `SHA256SUMS.txt`).
 3. Install the downloaded RPM using DNF:
 
 ```bash

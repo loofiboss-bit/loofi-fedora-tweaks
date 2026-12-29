@@ -1,5 +1,13 @@
 # Changelog
 
+## [39.2.0] - 2026-12-29 - "Harmony"
+
+- **Controls, Borders & Scaling (100–200%):** Fix header `Guide:` menu-button text overlap with a clean divider and elision, unify subtle surface outlines vs interactive control borders, style `QComboBox` popups, `QCheckBox`/`QRadioButton` indicators, and Tweaks `Settings`/`Profiles` active toggles, deduplicate `base.qss`, and remove obsolete `.qss.bak` files.
+- **Overview & Everyday UX Clarity:** Replace raw update/activity/desktop slugs (`system: up_to_date (0)`, `set-kde-translucency`, `kde`) with readable copy, align margins across routes, add hairline dividers in `Next steps` and `Maintenance`, make `Everyday guides` compact, and expand `Health` symptom cards to 3 columns on wide screens.
+- **Bug Fixes & Scaling Hardening:** Fix `SecurityTab.log()` crash (`'QPlainTextEdit' object has no attribute 'append'`) with inline Firewall status feedback, replace rigid `setFixedSize` clipping in dialogs and notifications, render notifications as plain text, remove `utils.audit` deprecation warnings in tests, and verify `QToolButton::menu-button` clearance across 1,044 multi-scale offscreen states.
+- **Swedish Localization (`sv`):** Expand `sv.ts` and recompile `sv.qm` across Overview, Everyday guides, Hardware strip, Notifications, and Fingerprint enrollment.
+- [Release notes](https://github.com/loofiboss-bit/loofi-fedora-tweaks/blob/master/docs/releases/RELEASE-NOTES-v39.2.0.md) and [GitHub Release v39.2.0](https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/tag/v39.2.0).
+
 ## [39.1.0] - 2026-12-18 - "Harmony"
 
 - Put compact hardware trends, recommendations and quick actions first. Share local samples between Overview and Health and separate slow probes from interactive refreshes.
