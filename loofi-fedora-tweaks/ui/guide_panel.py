@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import cast
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QBoxLayout, QComboBox, QHBoxLayout, QInputDialog, QLabel, QListWidget, QListWidgetItem, QSizePolicy, QVBoxLayout, QWidget
 
 from core.tasks.guides import (
     GUIDES,
@@ -21,7 +21,7 @@ from core.tasks.guides import (
 )
 from ui.components.actions import QuietButton, SecondaryButton
 from ui.components.cards import Card
-from ui.components.feedback import DetailsDisclosure
+from ui.components.feedback import DetailsDisclosure, WrappedMessageLabel
 
 
 def _step_evidence_available(step: GuideStep, progress: object) -> bool:
@@ -59,27 +59,36 @@ class GuidePanel(QWidget):
         self.guide_selector = QComboBox(self.card)
         self.guide_selector.setObjectName("guideSelector")
         self.guide_selector.setAccessibleName(self.tr("Choose an everyday guide"))
+        self.guide_selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.guide_selector.setMinimumContentsLength(18)
+        self.guide_selector.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.guide_selector.addItem(self.tr("Choose a guide"), "")
         for guide in GUIDES:
             self.guide_selector.addItem(self.tr(guide.title), guide.id)
             self.guide_selector.setItemData(self.guide_selector.count() - 1, self.tr(guide.description), Qt.ItemDataRole.ToolTipRole)
         self.guide_selector.currentIndexChanged.connect(self._guide_selected)
-        self.card.add_widget(self.guide_selector)
-
-        self.guide_description = QLabel(self.tr("Guide progress is saved locally and can be resumed."), self.card)
-        self.guide_description.setWordWrap(True)
-        self.guide_description.setObjectName("cardDescription")
-        self.card.add_widget(self.guide_description)
-
-        self.current_step_label = QLabel(self.tr("Choose a guide to see its next step."), self.card)
-        self.current_step_label.setWordWrap(True)
-        self.current_step_label.setObjectName("guideCurrentStep")
-        self.card.add_widget(self.current_step_label)
 
         self.open_button = SecondaryButton(self.tr("Open next step"), parent=self.card)
         self.open_button.setAccessibleDescription(self.tr("Open the selected guide step without applying changes."))
         self.open_button.clicked.connect(self._open_step)
-        self.card.add_widget(self.open_button)
+
+        self._selector_row_widget = QWidget(self.card)
+        self._selector_row = QBoxLayout(QBoxLayout.Direction.LeftToRight, self._selector_row_widget)
+        self._selector_row.setContentsMargins(0, 0, 0, 0)
+        self._selector_row.setSpacing(10)
+        self._selector_row.addWidget(self.guide_selector, 1)
+        self._selector_row.addWidget(self.open_button, 0)
+        self.card.add_widget(self._selector_row_widget)
+
+        self.guide_description = WrappedMessageLabel(self.tr("Guide progress is saved locally and can be resumed."), self.card)
+        self.guide_description.setWordWrap(True)
+        self.guide_description.setObjectName("cardDescription")
+        self.card.add_widget(self.guide_description)
+
+        self.current_step_label = WrappedMessageLabel(self.tr("Choose a guide to see its next step."), self.card)
+        self.current_step_label.setWordWrap(True)
+        self.current_step_label.setObjectName("guideCurrentStep")
+        self.card.add_widget(self.current_step_label)
 
         self.details_disclosure = DetailsDisclosure(summary=self.tr("Show guide steps and progress"), parent=self.card)
         self.details_disclosure.setObjectName("guideDetailsDisclosure")
@@ -113,6 +122,24 @@ class GuidePanel(QWidget):
         self._current_step_expanded_text = self.tr("Next step: %1")
 
         self._load_saved_selection()
+        self._reflow_controls()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._reflow_controls()
+
+    def _reflow_controls(self) -> None:
+        """Stack guide selector and action button when narrow or enlarged."""
+        min_row_width = (
+            max(220, self.guide_selector.minimumSizeHint().width())
+            + self.open_button.sizeHint().width()
+            + self._selector_row.spacing()
+            + 32
+        )
+        stack = self.width() > 0 and self.width() < min_row_width
+        self._selector_row.setDirection(
+            QBoxLayout.Direction.TopToBottom if stack else QBoxLayout.Direction.LeftToRight
+        )
 
     def _load_saved_selection(self) -> None:
         try:

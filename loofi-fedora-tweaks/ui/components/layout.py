@@ -141,7 +141,10 @@ class PageHeader(QFrame):
             item = self.actions_layout.itemAt(index)
             action_widget = item.widget() if item is not None else None
             if action_widget is not None and not action_widget.isHidden():
-                action_width += action_widget.sizeHint().width() + 8
+                extra = 0
+                if isinstance(action_widget, QToolButton) and action_widget.popupMode() == QToolButton.ToolButtonPopupMode.MenuButtonPopup:
+                    extra = 26
+                action_width += max(action_widget.sizeHint().width(), action_widget.minimumSizeHint().width()) + extra + 8
         adjacent_width = sum(control.sizeHint().width() + 12 for control in
                              (self.eyebrow, self.activity_button, self.settings_button) if not control.isHidden())
         # Grid columns retain their spacing when the title spans another row.

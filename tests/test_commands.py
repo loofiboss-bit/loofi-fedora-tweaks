@@ -147,7 +147,7 @@ class TestParameterValidation(unittest.TestCase):
     """Test @validated_action decorator on PrivilegedCommand methods."""
 
     @patch("services.system.SystemManager.get_package_manager", return_value="dnf")
-    @patch("utils.audit.AuditLogger.log_validation_failure")
+    @patch("services.security.AuditLogger.log_validation_failure")
     def test_dnf_rejects_invalid_action(self, mock_log_fail, mock_pm):
         from utils.commands import PrivilegedCommand
         from utils.errors import ValidationError
@@ -156,28 +156,28 @@ class TestParameterValidation(unittest.TestCase):
         self.assertIn("action", str(ctx.exception).lower())
 
     @patch("services.system.SystemManager.get_package_manager", return_value="dnf")
-    @patch("utils.audit.AuditLogger.log_validation_failure")
+    @patch("services.security.AuditLogger.log_validation_failure")
     def test_dnf_rejects_empty_action(self, mock_log_fail, mock_pm):
         from utils.commands import PrivilegedCommand
         from utils.errors import ValidationError
         with self.assertRaises(ValidationError):
             PrivilegedCommand.dnf("", "vim")
 
-    @patch("utils.audit.AuditLogger.log_validation_failure")
+    @patch("services.security.AuditLogger.log_validation_failure")
     def test_systemctl_rejects_empty_service(self, mock_log_fail):
         from utils.commands import PrivilegedCommand
         from utils.errors import ValidationError
         with self.assertRaises(ValidationError):
             PrivilegedCommand.systemctl("restart", "")
 
-    @patch("utils.audit.AuditLogger.log_validation_failure")
+    @patch("services.security.AuditLogger.log_validation_failure")
     def test_sysctl_rejects_empty_key(self, mock_log_fail):
         from utils.commands import PrivilegedCommand
         from utils.errors import ValidationError
         with self.assertRaises(ValidationError):
             PrivilegedCommand.sysctl("", "10")
 
-    @patch("utils.audit.AuditLogger.log_validation_failure")
+    @patch("services.security.AuditLogger.log_validation_failure")
     def test_write_file_rejects_path_traversal(self, mock_log_fail):
         from utils.commands import PrivilegedCommand
         from utils.errors import ValidationError
@@ -185,14 +185,14 @@ class TestParameterValidation(unittest.TestCase):
             PrivilegedCommand.write_file("../../etc/shadow", "pwned")
         self.assertIn("traversal", str(ctx.exception).lower())
 
-    @patch("utils.audit.AuditLogger.log_validation_failure")
+    @patch("services.security.AuditLogger.log_validation_failure")
     def test_write_file_rejects_empty_path(self, mock_log_fail):
         from utils.commands import PrivilegedCommand
         from utils.errors import ValidationError
         with self.assertRaises(ValidationError):
             PrivilegedCommand.write_file("", "content")
 
-    @patch("utils.audit.AuditLogger.log_validation_failure")
+    @patch("services.security.AuditLogger.log_validation_failure")
     def test_remove_file_rejects_path_traversal(self, mock_log_fail):
         from utils.commands import PrivilegedCommand
         from utils.errors import ValidationError
@@ -200,7 +200,7 @@ class TestParameterValidation(unittest.TestCase):
             PrivilegedCommand.remove_file("/etc/../etc/shadow")
         self.assertIn("traversal", str(ctx.exception).lower())
 
-    @patch("utils.audit.AuditLogger.log_validation_failure")
+    @patch("services.security.AuditLogger.log_validation_failure")
     def test_systemctl_helpers_reject_empty_service(self, mock_log_fail):
         from utils.commands import PrivilegedCommand
         from utils.errors import ValidationError
@@ -209,7 +209,7 @@ class TestParameterValidation(unittest.TestCase):
         with self.assertRaises(ValidationError):
             PrivilegedCommand.systemctl_reset_failed("")
 
-    @patch("utils.audit.AuditLogger.log_validation_failure")
+    @patch("services.security.AuditLogger.log_validation_failure")
     def test_validation_failure_is_audit_logged(self, mock_log_fail):
         from utils.commands import PrivilegedCommand
         from utils.errors import ValidationError
@@ -272,7 +272,7 @@ class TestExecuteAndLog(unittest.TestCase):
     """Test PrivilegedCommand.execute_and_log."""
 
     @patch("subprocess.run")
-    @patch("utils.audit.AuditLogger.log")
+    @patch("services.security.AuditLogger.log")
     def test_execute_and_log_success(self, mock_audit_log, mock_run):
         from utils.commands import PrivilegedCommand
         mock_run.return_value = subprocess.CompletedProcess(
@@ -289,7 +289,7 @@ class TestExecuteAndLog(unittest.TestCase):
         mock_run.assert_called_once()
         mock_audit_log.assert_called_once()
 
-    @patch("utils.audit.AuditLogger.log")
+    @patch("services.security.AuditLogger.log")
     def test_execute_and_log_dry_run(self, mock_audit_log):
         from utils.commands import PrivilegedCommand
         mock_audit_log.return_value = {}
@@ -304,7 +304,7 @@ class TestExecuteAndLog(unittest.TestCase):
         self.assertTrue(call_kwargs["dry_run"])
 
     @patch("subprocess.run")
-    @patch("utils.audit.AuditLogger.log")
+    @patch("services.security.AuditLogger.log")
     def test_execute_and_log_timeout_raises(self, mock_audit_log, mock_run):
         from utils.commands import PrivilegedCommand
         from utils.errors import CommandTimeoutError

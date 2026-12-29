@@ -398,8 +398,28 @@ class DashboardService:
                              "count": len(source.items), "sampled_at": self._saved_timestamp(source.checked_at),
                              "stale": source.stale} for source in snapshot.sources)
             timestamps = [stamp for source in snapshot.sources if (stamp := self._saved_timestamp(source.checked_at)) is not None]
+            status_labels = {
+                "unchecked": "not checked",
+                "up_to_date": "up to date",
+                "available": "updates available",
+                "error": "check failed",
+                "missing_tool": "tool missing",
+                "unsupported": "unsupported",
+                "stale": "check required",
+            }
+            detail_parts = []
+            for source in snapshot.sources:
+                name = source.source[:1].upper() + source.source[1:]
+                count = len(source.items)
+                if source.stale:
+                    state_label = "check required"
+                elif source.status == "available" and count > 0:
+                    state_label = f"{count} available"
+                else:
+                    state_label = status_labels.get(source.status, source.status.replace("_", " "))
+                detail_parts.append(f"{name}: {state_label}")
             result["updates"] = {"status": snapshot.storage_status,
-                                 "detail": "; ".join(f"{source.source}: {source.status} ({len(source.items)})" for source in snapshot.sources),
+                                 "detail": " · ".join(detail_parts),
                                  "sampled_at": max(timestamps) if timestamps else None, "sources": sources}
         except (OSError, ValueError):
             result["updates"] = {"status": "error", "detail": "Saved update observations are unreadable", "sampled_at": None}

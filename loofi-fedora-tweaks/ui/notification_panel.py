@@ -6,12 +6,14 @@ Part of v13.5 UX Polish.
 import time
 
 from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
     QScrollArea,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -31,33 +33,41 @@ class NotificationCard(QFrame):
 
         # Header row
         header = QHBoxLayout()
-        title = QLabel(f"<b>{notification.title}</b>")
-        header.addWidget(title)
+        title = QLabel(str(notification.title))
+        title.setTextFormat(Qt.TextFormat.PlainText)
+        title.setWordWrap(True)
+        title_font = QFont(title.font())
+        title_font.setWeight(QFont.Weight.DemiBold)
+        title.setFont(title_font)
+        header.addWidget(title, 1)
 
-        dismiss_btn = QPushButton("x")
-        dismiss_btn.setFixedSize(20, 20)
+        dismiss_btn = QToolButton()
+        dismiss_btn.setText("×")
+        dismiss_btn.setAccessibleName(self.tr("Dismiss notification"))
+        dismiss_btn.setToolTip(self.tr("Dismiss"))
         dismiss_btn.setObjectName("notifDismissBtn")
         if on_dismiss:
             dismiss_btn.clicked.connect(lambda: on_dismiss(notification.id))
-        header.addWidget(dismiss_btn)
+        header.addWidget(dismiss_btn, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
         # Message
-        msg = QLabel(notification.message)
+        msg = QLabel(str(notification.message))
+        msg.setTextFormat(Qt.TextFormat.PlainText)
         msg.setWordWrap(True)
         msg.setObjectName("notifMessage")
         layout.addWidget(msg)
 
         # Timestamp
-        elapsed = int(time.time() - notification.timestamp)
+        elapsed = max(0, int(time.time() - notification.timestamp))
         if elapsed < 60:
-            time_str = "Just now"
+            time_str = self.tr("Just now")
         elif elapsed < 3600:
-            time_str = f"{elapsed // 60}m ago"
+            time_str = self.tr("%1m ago").replace("%1", str(elapsed // 60))
         elif elapsed < 86400:
-            time_str = f"{elapsed // 3600}h ago"
+            time_str = self.tr("%1h ago").replace("%1", str(elapsed // 3600))
         else:
-            time_str = f"{elapsed // 86400}d ago"
+            time_str = self.tr("%1d ago").replace("%1", str(elapsed // 86400))
 
         ts = QLabel(time_str)
         ts.setObjectName("notifTimestamp")
@@ -75,7 +85,10 @@ class NotificationPanel(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedWidth(self.PANEL_WIDTH)
+        line_height = max(14, self.fontMetrics().height())
+        scaled_width = max(self.PANEL_WIDTH, int(line_height * 22))
+        self.setMinimumWidth(self.PANEL_WIDTH)
+        self.resize(scaled_width, self.MIN_HEIGHT)
         self.setObjectName("notificationPanel")
 
         layout = QVBoxLayout(self)
@@ -83,7 +96,11 @@ class NotificationPanel(QWidget):
 
         # Header
         header = QHBoxLayout()
-        title = QLabel(self.tr("<b>Notifications</b>"))
+        title = QLabel(self.tr("Notifications"))
+        title.setTextFormat(Qt.TextFormat.PlainText)
+        title_font = QFont(title.font())
+        title_font.setWeight(QFont.Weight.DemiBold)
+        title.setFont(title_font)
         title.setObjectName("notifTitle")
         header.addWidget(title)
 

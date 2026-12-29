@@ -17,6 +17,7 @@ from ui.components.hardware_strip import HardwareStrip, MetricGraph
 from ui.design import semantic_color
 from ui.guide_panel import GuidePanel
 from ui.icon_pack import get_qicon
+from ui.presentation import action_display_name, desktop_display_name, format_update_sources_summary
 from ui.profile_resume import ProfileResumeCard
 
 
@@ -191,8 +192,8 @@ class OverviewPage(QWidget, PluginInterface):
         self._intro_reopened = False
         self._latest_health_session_id = ""
         root = QVBoxLayout(self)
-        root.setContentsMargins(20, 12, 20, 12)
-        root.setSpacing(12)
+        root.setContentsMargins(24, 12, 24, 16)
+        root.setSpacing(14)
         header = QHBoxLayout()
         self.identity = QLabel(self.tr("System information will appear after the first measurement."))
         self.identity.setWordWrap(True)
@@ -293,6 +294,7 @@ class OverviewPage(QWidget, PluginInterface):
         self._quick_buttons = ((self.jump_start_button, "appearance"), (self.show_intro_button, "appearance"),
                                (self.check_button, "maintenance"), (self.setup_button, "blueprint"))
         for action, _ in self._quick_buttons:
+            action.setObjectName("quickActionButton")
             self.quick_row.addWidget(action, 1)
         self.refresh_icon_tints()
         # Keep the recommendation list bounded; the underlying next_steps
@@ -312,8 +314,11 @@ class OverviewPage(QWidget, PluginInterface):
             # Three compact summaries share one maintenance surface rather
             # than repeating a full card treatment for each status.
             card = QWidget(self.maintenance_card)
+            card.setObjectName("maintenanceColumn")
+            card.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
             card.body = QVBoxLayout(card)
             card.body.setContentsMargins(0, 0, 0, 0)
+            card.body.setSpacing(6)
             heading = QLabel(title)
             heading.setObjectName("definitionLabel")
             card.body.addWidget(heading)
@@ -327,7 +332,7 @@ class OverviewPage(QWidget, PluginInterface):
                 button.clicked.connect(self._open_latest_health_session)
             else:
                 button.clicked.connect(lambda checked=False, destination=route: self.routeRequested.emit(destination))
-            card.body.addWidget(button)
+            card.body.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft)
             self._maintenance[key] = (card, label)
         self.main_grid = QGridLayout()
         self.main_grid.setSpacing(12)
@@ -552,8 +557,13 @@ class OverviewPage(QWidget, PluginInterface):
         self._show_next_steps(next_steps(maintenance or {}, snapshot.metrics, now=now), maintenance or {})
         identity_keys = ("hostname", "os", "desktop", "deployment", "cpu", "kernel")
         primary_keys = ("hostname", "os", "desktop", "cpu")
-        full_identity = " · ".join(str(snapshot.identity[key]) for key in identity_keys if snapshot.identity.get(key))
-        primary_identity = " · ".join(str(snapshot.identity[key]) for key in primary_keys if snapshot.identity.get(key))
+        formatted_identity = {
+            key: (desktop_display_name(value) if key == "desktop" else str(value))
+            for key, value in snapshot.identity.items()
+            if value
+        }
+        full_identity = " · ".join(formatted_identity[key] for key in identity_keys if formatted_identity.get(key))
+        primary_identity = " · ".join(formatted_identity[key] for key in primary_keys if formatted_identity.get(key))
         self.identity.setText(primary_identity or full_identity)
         self.identity.setToolTip(full_identity)
         self.notice.hide()
@@ -660,9 +670,11 @@ class OverviewPage(QWidget, PluginInterface):
         for index, step in enumerate(suggestions):
             row = QWidget(self.next_steps_card)
             row.setObjectName("suggestionRow")
+            row.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+            row.setProperty("divider", index > 0)
             layout = QGridLayout(row)
             layout.setColumnStretch(1, 1)
-            layout.setContentsMargins(0, 4, 0, 4)
+            layout.setContentsMargins(0, 10 if index else 4, 0, 6)
             layout.setHorizontalSpacing(12)
             layout.setVerticalSpacing(2)
             label = QLabel(self._format_insight_title(step))
@@ -722,7 +734,13 @@ class OverviewPage(QWidget, PluginInterface):
         return title
 
     def _format_insight_detail(self, step) -> str:
-        parts = [self.tr(step.reason)]
+        raw_reason = str(getattr(step, "reason", "") or "")
+        if step.id == "update-check" and any(token in raw_reason for token in ("up_to_date", "unchecked", "missing_tool")):
+            snapshot_maintenance = getattr(self._snapshot, "maintenance", None) or {}
+            sources = snapshot_maintenance.get("updates", {}).get("sources", ()) if isinstance(snapshot_maintenance, dict) else ()
+            if sources:
+                raw_reason = format_update_sources_summary(sources, self.tr)
+        parts = [self.tr(raw_reason)]
         evidence = getattr(step, "evidence", ()) or ()
         if step.id == "blueprint-drift":
             parts = [self.tr("Your current desktop differs from the selected reference.")]
@@ -745,6 +763,8 @@ class OverviewPage(QWidget, PluginInterface):
                 continue
             if isinstance(result, dict):
                 detail = str(result.get("summary", result.get("detail", "")))
+                if key == "activity" and detail:
+                    detail = action_display_name(detail)
                 status = str(result.get("status", ""))
                 text = " · ".join(self.tr(part) for part in (status.replace("_", " ").capitalize(), detail) if part)
                 if key == "health":
@@ -846,6 +866,13 @@ class OverviewPage(QWidget, PluginInterface):
             self.detail_grid.addWidget(self._cards[group], index // details, index % details)
         maintenance_columns = 1 if columns == 1 else len(self._maintenance)
         for index, (card, label) in enumerate(self._maintenance.values()):
+            has_divider = maintenance_columns > 1 and index > 0
+            card.setProperty("divider", has_divider)
+            card.body.setContentsMargins(14 if has_divider else 0, 0, 0, 0)
+            style = card.style()
+            if style is not None:
+                style.unpolish(card)
+                style.polish(card)
             self.maintenance_grid.addWidget(card, index // maintenance_columns, index % maintenance_columns)
         for column in range(columns):
             self.main_grid.setColumnStretch(column, 1)

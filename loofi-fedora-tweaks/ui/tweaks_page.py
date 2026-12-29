@@ -77,7 +77,8 @@ class TweaksPage(QWidget, PluginInterface):
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
         subview_row = QHBoxLayout()
-        subview_row.setContentsMargins(0, 0, 0, 8)
+        subview_row.setContentsMargins(24, 8, 24, 4)
+        subview_row.setSpacing(8)
         self._subview_group = QButtonGroup(self)
         self._subview_group.setExclusive(True)
         self._subview_buttons: dict[str, QPushButton] = {}
@@ -146,11 +147,12 @@ class TweaksPage(QWidget, PluginInterface):
         self._filter_layout = filters
         self.category_filter = QComboBox()
         self.category_filter.setAccessibleName(self.tr("Setting category"))
+        self.category_filter.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.category_filter.addItem(self.tr("All categories"), "")
         for name in dict.fromkeys(tweak.group for tweak in self._tweaks.values()):
             self.category_filter.addItem(self.tr(name), name)
         self.category_filter.currentIndexChanged.connect(lambda _index: self._filter_rows(self.search_input.text()))
-        self.category_filter.setMinimumWidth(max(self.category_filter.fontMetrics().horizontalAdvance(self.category_filter.itemText(i)) for i in range(self.category_filter.count())) + 48)
+        self.category_filter.setMinimumWidth(max(self.category_filter.fontMetrics().horizontalAdvance(self.category_filter.itemText(i)) for i in range(self.category_filter.count())) + 56)
         filters.addWidget(self.category_filter, 0, 0)
         self._view_group = QButtonGroup(self)
         self._view_buttons: dict[str, QPushButton] = {}
