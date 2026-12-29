@@ -107,6 +107,40 @@
     <message><source>Review Reduced motion</source><translation>Granska färre rörelser</translation></message>
     <message><source>Open Installed</source><translation>Öppna Installerat</translation></message>
     <message><source>Dismiss</source><translation>Dölj</translation></message>
+    <message><source>Pause</source><translation>Pausa</translation></message>
+    <message><source>Resume</source><translation>Återuppta</translation></message>
+    <message><source>Refresh</source><translation>Uppdatera</translation></message>
+    <message><source>Hardware</source><translation>Hårdvara</translation></message>
+    <message><source>View details</source><translation>Visa detaljer</translation></message>
+    <message><source>Hide details</source><translation>Dölj detaljer</translation></message>
+    <message><source>Quick actions</source><translation>Snabbåtgärder</translation></message>
+    <message><source>System check</source><translation>Systemkontroll</translation></message>
+    <message><source>Open Blueprint</source><translation>Öppna Blueprint</translation></message>
+    <message><source>Maintenance</source><translation>Underhåll</translation></message>
+    <message><source>Updates</source><translation>Uppdateringar</translation></message>
+    <message><source>Health</source><translation>Hälsa</translation></message>
+    <message><source>Activity</source><translation>Aktivitet</translation></message>
+    <message><source>Open %1</source><translation>Öppna %1</translation></message>
+    <message><source>Succeeded</source><translation>Lyckades</translation></message>
+    <message><source>Failed</source><translation>Misslyckades</translation></message>
+    <message><source>Unchecked</source><translation>Inte kontrollerad</translation></message>
+    <message><source>No saved health check</source><translation>Ingen sparad hälsokontroll</translation></message>
+    <message><source>not checked</source><translation>inte kontrollerad</translation></message>
+    <message><source>up to date</source><translation>uppdaterad</translation></message>
+    <message><source>updates available</source><translation>uppdateringar tillgängliga</translation></message>
+    <message><source>check failed</source><translation>kontrollen misslyckades</translation></message>
+    <message><source>tool missing</source><translation>verktyg saknas</translation></message>
+    <message><source>unsupported</source><translation>stöds ej</translation></message>
+    <message><source>check required</source><translation>kontroll krävs</translation></message>
+    <message><source>%1 available</source><translation>%1 tillgängliga</translation></message>
+    <message><source>System</source><translation>System</translation></message>
+    <message><source>Flatpak</source><translation>Flatpak</translation></message>
+    <message><source>Firmware</source><translation>Inbyggd programvara</translation></message>
+    <message><source>Measurements paused</source><translation>Mätningar pausade</translation></message>
+    <message><source>Displayed values are the last recorded measurements.</source><translation>Visade värden är de senast uppmätta.</translation></message>
+    <message><source>Collecting system information</source><translation>Samlar in systeminformation</translation></message>
+    <message><source>Measurements run while this page is visible.</source><translation>Mätningar körs medan denna sida visas.</translation></message>
+    <message><source>Unable to refresh measurements</source><translation>Kunde inte uppdatera mätningar</translation></message>
 </context>
 <context>
     <name>FixWorkflowPage</name>
@@ -138,6 +172,9 @@
     <message><source>Export</source><translation>Exportera</translation></message>
     <message><source>Set as reference</source><translation>Ange som referens</translation></message>
     <message><source>Diff saved…</source><translation>Jämför sparade…</translation></message>
+    <message><source>Compare saved…</source><translation>Jämför sparade…</translation></message>
+    <message><source>Adapt to this computer…</source><translation>Anpassa till denna dator…</translation></message>
+    <message><source>History…</source><translation>Historik…</translation></message>
     <message><source>Remove</source><translation>Ta bort</translation></message>
     <message><source>Latest comparison</source><translation>Senaste jämförelse</translation></message>
     <message><source>Active drift reference set to %1.</source><translation>Aktiv driftreferens satt till %1.</translation></message>
@@ -259,6 +296,22 @@
     <message><source>No changes selected.</source><translation>Inga ändringar har valts.</translation></message>
     <message><source>Applying reviewed settings…</source><translation>Använder granskade inställningar…</translation></message>
     <message><source>Review the profile changes before applying them.</source><translation>Granska profiländringarna innan du använder dem.</translation></message>
+    <message><source>Search  Ctrl+K</source><translation>Sök  Ctrl+K</translation></message>
+    <message><source>Guide</source><translation>Guide</translation></message>
+    <message><source>Guide: %1</source><translation>Guide: %1</translation></message>
+    <message><source>Active Fedora guide: %1</source><translation>Aktiv Fedora-guide: %1</translation></message>
+    <message><source>Active Fedora guide options</source><translation>Alternativ för aktiv Fedora-guide</translation></message>
+    <message><source>Open next guide step</source><translation>Öppna nästa guidesteg</translation></message>
+    <message><source>Open next step: %1</source><translation>Öppna nästa steg: %1</translation></message>
+    <message><source>Return to guide</source><translation>Tillbaka till guiden</translation></message>
+    <message><source>Return to %1</source><translation>Tillbaka till %1</translation></message>
+    <message><source>All guide steps have been reviewed</source><translation>Alla guidesteg har granskats</translation></message>
+    <message><source>Guide progress unavailable</source><translation>Guideförloppet är inte tillgängligt</translation></message>
+    <message><source>Get Fedora ready</source><translation>Gör Fedora redo</translation></message>
+    <message><source>Make Fedora yours</source><translation>Gör Fedora till ditt eget</translation></message>
+    <message><source>Choose and manage apps</source><translation>Välj och hantera appar</translation></message>
+    <message><source>Maintain your system</source><translation>Underhåll ditt system</translation></message>
+    <message><source>Solve a problem</source><translation>Lös ett problem</translation></message>
 </context>
 <context>
     <name>ProfileLibraryView</name>
@@ -301,5 +354,90 @@
     <message><source>Cancel</source><translation>Avbryt</translation></message>
     <message><source>Profile settings</source><translation>Profilinställningar</translation></message>
     <message><source>Apply selected settings</source><translation>Använd valda inställningar</translation></message>
+</context>
+<context>
+    <name>GuidePanel</name>
+    <message><source>Everyday guides</source><translation>Vardagsguider</translation></message>
+    <message><source>Choose a goal and follow its steps across the existing Fedora workflows.</source><translation>Välj ett mål och följ stegen genom befintliga Fedora-arbetsflöden.</translation></message>
+    <message><source>Choose an everyday guide</source><translation>Välj en vardagsguide</translation></message>
+    <message><source>Choose a guide</source><translation>Välj en guide</translation></message>
+    <message><source>Guide progress is saved locally and can be resumed.</source><translation>Guideförloppet sparas lokalt och kan återupptas när som helst.</translation></message>
+    <message><source>Choose a guide to see its next step.</source><translation>Välj en guide för att se nästa steg.</translation></message>
+    <message><source>Open next step</source><translation>Öppna nästa steg</translation></message>
+    <message><source>Next step: %1</source><translation>Nästa steg: %1</translation></message>
+    <message><source>Show guide steps and progress</source><translation>Visa guidesteg och förlopp</translation></message>
+    <message><source>Guide steps</source><translation>Guidesteg</translation></message>
+    <message><source>Mark reviewed</source><translation>Markera som granskad</translation></message>
+    <message><source>Skip step</source><translation>Hoppa över steg</translation></message>
+    <message><source>Link verified result</source><translation>Koppla verifierat resultat</translation></message>
+    <message><source>In progress</source><translation>Pågår</translation></message>
+    <message><source>Reviewed</source><translation>Granskad</translation></message>
+    <message><source>Skipped</source><translation>Överhoppad</translation></message>
+    <message><source>Not started</source><translation>Ej påbörjad</translation></message>
+    <message><source>Verified result linked</source><translation>Verifierat resultat kopplat</translation></message>
+    <message><source>Result linked</source><translation>Resultat kopplat</translation></message>
+    <message><source>Get Fedora ready</source><translation>Gör Fedora redo</translation></message>
+    <message><source>Choose optional setup steps, review each change, and resume whenever you want. Nothing is preselected.</source><translation>Välj valfria installationssteg, granska varje ändring och fortsätt när du vill. Inget är förvalt.</translation></message>
+    <message><source>Make Fedora yours</source><translation>Gör Fedora till ditt eget</translation></message>
+    <message><source>Find settings that suit you, review a change, and save your preferences.</source><translation>Hitta inställningar som passar dig, granska varje ändring och spara dina val.</translation></message>
+    <message><source>Choose and manage apps</source><translation>Välj och hantera appar</translation></message>
+    <message><source>Find applications and inspect an installation before deciding what to do.</source><translation>Hitta appar och inspektera installationen innan du bestämmer nästa steg.</translation></message>
+    <message><source>Maintain your system</source><translation>Underhåll ditt system</translation></message>
+    <message><source>Review update sources, available updates, storage observations, and recorded work.</source><translation>Granska uppdateringskällor, tillgängliga uppdateringar, lagringsobservationer och sparad aktivitet.</translation></message>
+    <message><source>Solve a problem</source><translation>Lös ett problem</translation></message>
+    <message><source>Choose a symptom, run a bounded check, and decide what to do with its findings.</source><translation>Välj ett symptom, kör en avgränsad kontroll och välj hur du vill gå vidare.</translation></message>
+</context>
+<context>
+    <name>HardwareStrip</name>
+    <message><source>Hardware</source><translation>Hårdvara</translation></message>
+    <message><source>CPU</source><translation>CPU</translation></message>
+    <message><source>Memory</source><translation>Minne</translation></message>
+    <message><source>CPU temp</source><translation>CPU-temp</translation></message>
+    <message><source>Battery</source><translation>Batteri</translation></message>
+    <message><source>Storage</source><translation>Lagring</translation></message>
+    <message><source>GPU</source><translation>GPU</translation></message>
+</context>
+<context>
+    <name>_Reading</name>
+    <message><source>Last known: %1</source><translation>Senast känt: %1</translation></message>
+    <message><source>Collecting</source><translation>Samlar in</translation></message>
+    <message><source>Read failed</source><translation>Avläsning misslyckades</translation></message>
+    <message><source>Critical</source><translation>Kritiskt</translation></message>
+    <message><source>High</source><translation>Högt</translation></message>
+</context>
+<context>
+    <name>NotificationToast</name>
+    <message><source>Notification</source><translation>Avisering</translation></message>
+    <message><source>Close</source><translation>Stäng</translation></message>
+    <message><source>Close notification</source><translation>Stäng avisering</translation></message>
+</context>
+<context>
+    <name>NotificationCard</name>
+    <message><source>Dismiss</source><translation>Avfärda</translation></message>
+    <message><source>Dismiss notification</source><translation>Avfärda avisering</translation></message>
+    <message><source>Just now</source><translation>Just nu</translation></message>
+    <message><source>%1m ago</source><translation>%1 min sedan</translation></message>
+    <message><source>%1h ago</source><translation>%1 tim sedan</translation></message>
+    <message><source>%1d ago</source><translation>%1 d sedan</translation></message>
+</context>
+<context>
+    <name>NotificationPanel</name>
+    <message><source>Notifications</source><translation>Aviseringar</translation></message>
+    <message><source>Mark all read</source><translation>Markera alla som lästa</translation></message>
+    <message><source>No notifications</source><translation>Inga aviseringar</translation></message>
+</context>
+<context>
+    <name>FingerprintDialog</name>
+    <message><source>Fingerprint Enrollment</source><translation>Registrering av fingeravtryck</translation></message>
+    <message><source>Ready to enroll.
+Click 'Start Enrollment' to begin.</source><translation>Redo att registrera.
+Klicka på 'Starta registrering' för att börja.</translation></message>
+    <message><source>Waiting...</source><translation>Väntar…</translation></message>
+    <message><source>Start Enrollment</source><translation>Starta registrering</translation></message>
+    <message><source>Close</source><translation>Stäng</translation></message>
+    <message><source>Fingerprint enrollment is manual-only.
+Open Fedora System Settings → Users to enroll or remove fingerprints.</source><translation>Registrering av fingeravtryck görs manuellt.
+Öppna Fedoras Systeminställningar → Användare för att lägga till eller ta bort fingeravtryck.</translation></message>
+    <message><source>Enrollment completed successfully.</source><translation>Registreringen slutfördes.</translation></message>
 </context>
 </TS>

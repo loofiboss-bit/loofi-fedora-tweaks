@@ -1,5 +1,14 @@
 # Roadmap
 
+## v39.2.0 Harmony — polish, UI/UX, scaling and stability (2026-12-29)
+
+Focused quality and usability update on top of `v39.1.0 Harmony` for Fedora 45 and KDE Plasma 6.
+See [v39.2.0 release notes](docs/releases/RELEASE-NOTES-v39.2.0.md).
+
+1. **Unified borders, controls and 100–200% scaling:** Fix header `Guide:` menu-button overlap, deduplicate `base.qss`, unify surface vs interactive control borders, style combobox popups and checkbox/radio states, and replace rigid `setFixedSize` dialog/toast geometry with font-metric-aware sizing.
+2. **Human-readable everyday copy & cleaner hierarchy:** Replace raw internal status tokens and action slugs in Overview and Insights, add hairline dividers to Next steps and Maintenance, align page margins across routes, make Everyday guides compact, and scale Health symptom cards to 3 columns on wide windows.
+3. **Regression guards & Swedish i18n:** Catch `QToolButton::menu-button` overlaps automatically in `capture_control_center_screenshots.py`, remove legacy `.qss.bak` files and `utils.audit` test deprecation warnings, and synchronize compiled Swedish (`sv.qm`) translations.
+
 ## v39.1.0 Harmony — released 2026-12-18
 
 Fedora 45 and Plasma 6 are the primary target. English is the primary language.

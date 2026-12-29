@@ -14,9 +14,10 @@ Usage::
 
 from PyQt6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, Qt, QTimer
 from PyQt6.QtGui import QPainter, QPainterPath
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
-from ui.design import semantic_qcolor
+from ui.design import semantic_color, semantic_qcolor
+from ui.icon_pack import get_qicon
 
 # Categories resolve through semantic roles so live theme changes stay coherent.
 _CATEGORY_ROLES = {
@@ -45,7 +46,10 @@ class NotificationToast(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setFixedSize(self.TOAST_WIDTH, self.TOAST_HEIGHT)
+        line_height = max(14, self.fontMetrics().height())
+        scaled_width = max(self.TOAST_WIDTH, int(line_height * 22))
+        self.setMinimumSize(self.TOAST_WIDTH, self.TOAST_HEIGHT)
+        self.setMaximumWidth(max(scaled_width, self.TOAST_WIDTH + 80))
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
@@ -55,6 +59,8 @@ class NotificationToast(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
 
         self._accent_role = "accent"
+        self._anim: QPropertyAnimation | None = None
+        self._anim_out: QPropertyAnimation | None = None
         self._auto_hide_timer = QTimer(self)
         self._auto_hide_timer.setSingleShot(True)
         self._auto_hide_timer.timeout.connect(self._slide_out)
@@ -62,33 +68,39 @@ class NotificationToast(QWidget):
         # Layout
         layout = QHBoxLayout(self)
         layout.setContentsMargins(16, 10, 10, 10)
+        layout.setSpacing(10)
 
         # Accent bar is painted in paintEvent
 
-        self._icon_label = QLabel(self.tr("Notification"))
+        self._icon_label = QLabel()
         self._icon_label.setObjectName("toastIcon")
-        self._icon_label.setFixedWidth(28)
-        layout.addWidget(self._icon_label)
+        self._icon_label.setAccessibleName(self.tr("Notification"))
+        self._icon_label.setPixmap(get_qicon("info", 18, semantic_color(self._accent_role)).pixmap(18, 18))
+        layout.addWidget(self._icon_label, 0, Qt.AlignmentFlag.AlignTop)
 
         # Text area
-        from PyQt6.QtWidgets import QVBoxLayout
         text_col = QVBoxLayout()
         text_col.setSpacing(2)
 
         self._title_label = QLabel("")
         self._title_label.setObjectName("toastTitle")
+        self._title_label.setTextFormat(Qt.TextFormat.PlainText)
+        self._title_label.setWordWrap(True)
         text_col.addWidget(self._title_label)
 
         self._message_label = QLabel("")
         self._message_label.setObjectName("toastMessage")
+        self._message_label.setTextFormat(Qt.TextFormat.PlainText)
         self._message_label.setWordWrap(True)
         text_col.addWidget(self._message_label)
 
         layout.addLayout(text_col, 1)
 
         # Close button
-        close_btn = QPushButton(self.tr("Close"))
-        close_btn.setFixedSize(24, 24)
+        close_btn = QToolButton()
+        close_btn.setText("×")
+        close_btn.setAccessibleName(self.tr("Close notification"))
+        close_btn.setToolTip(self.tr("Close"))
         close_btn.setObjectName("toastCloseBtn")
         close_btn.clicked.connect(self._slide_out)
         layout.addWidget(close_btn, 0, Qt.AlignmentFlag.AlignTop)
@@ -103,12 +115,28 @@ class NotificationToast(QWidget):
         self._title_label.setText(title)
         self._message_label.setText(message[:120])  # Truncate long messages
         self._accent_role = _CATEGORY_ROLES.get(category, "accent")
+        icon_label = getattr(self, "_icon_label", None)
+        if isinstance(icon_label, QLabel):
+            icon_label.setPixmap(get_qicon("info", 18, semantic_color(self._accent_role)).pixmap(18, 18))
+
+        for anim_attr in ("_anim", "_anim_out"):
+            running = self.__dict__.get(anim_attr)
+            stop = getattr(running, "stop", None)
+            if callable(stop):
+                stop()
+
+        if type(self) is NotificationToast:
+            self.adjustSize()
 
         # Position at top-right of parent
         if self.parent():
             parent = self.parent()
-            x = parent.width() - self.TOAST_WIDTH - 16  # type: ignore[union-attr]
-            y_start = -self.TOAST_HEIGHT
+            raw_width = self.width() if type(self) is NotificationToast else self.TOAST_WIDTH
+            raw_height = self.height() if type(self) is NotificationToast else self.TOAST_HEIGHT
+            toast_width = raw_width if isinstance(raw_width, int) and raw_width > 0 else self.TOAST_WIDTH
+            toast_height = raw_height if isinstance(raw_height, int) and raw_height > 0 else self.TOAST_HEIGHT
+            x = max(16, parent.width() - toast_width - 16)  # type: ignore[union-attr]
+            y_start = -toast_height
             y_end = 60  # Below breadcrumb bar
 
             self.move(x, y_start)
@@ -134,7 +162,9 @@ class NotificationToast(QWidget):
 
         if self.parent():
             current_pos = self.pos()
-            end_pos = QPoint(current_pos.x(), -self.TOAST_HEIGHT)
+            raw_height = self.height() if type(self) is NotificationToast else self.TOAST_HEIGHT
+            toast_height = raw_height if isinstance(raw_height, int) and raw_height > 0 else self.TOAST_HEIGHT
+            end_pos = QPoint(current_pos.x(), -toast_height)
 
             self._anim_out = QPropertyAnimation(self, b"pos")
             self._anim_out.setDuration(200)

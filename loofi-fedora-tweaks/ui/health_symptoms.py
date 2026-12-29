@@ -19,6 +19,7 @@ class HealthSymptomCardsMixin:
         for index, (symptom_id, label, _profile, _limitation) in enumerate(self._SYMPTOMS):
             card = ClickableCard(self.tr(label), "", symptom_id)
             card.setObjectName("healthSymptomCard")
+            card.body.setContentsMargins(12, 8, 12, 8)
             card.setProperty("symptomId", symptom_id)
             card.setAccessibleDescription(self.tr("Select this symptom to preview its read-only checks."))
             card.activated.connect(self._select_symptom_card)
@@ -41,7 +42,11 @@ class HealthSymptomCardsMixin:
         QWidget.resizeEvent(self, event)
         if not hasattr(self, "symptom_grid"):
             return
-        columns = 1 if self.width() < 560 else 2
+        columns = 1 if self.width() < 560 else (3 if self.width() >= 840 else 2)
+        while self.symptom_grid.count():
+            self.symptom_grid.takeAt(0)
+        for col in range(3):
+            self.symptom_grid.setColumnStretch(col, int(col < columns))
         for index, card in enumerate(self.symptom_cards.values()):
             self.symptom_grid.addWidget(card, index // columns, index % columns)
 

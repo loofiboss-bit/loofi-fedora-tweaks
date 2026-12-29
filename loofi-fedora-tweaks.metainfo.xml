@@ -42,6 +42,12 @@
   </provides>
 
   <releases>
+    <release version="39.2.0" date="2026-12-29" type="stable">
+      <description>
+        <p>Harmony 39.2.0 refines visual hierarchy, borders, and 100-200% scaling across all control center views, fixing header Guide button overlap and rigid dialog sizing.</p>
+        <p>Overview now displays human-readable update and activity summaries alongside cleaner dividers, compact Everyday guides, a Security activity log crash fix, and updated Swedish translations.</p>
+      </description>
+    </release>
     <release version="39.1.0" date="2026-12-18" type="stable">
       <description>
         <p>Harmony puts live hardware readings and suggested next steps together. Search for a task in everyday language and check the result of a personal change in place.</p>

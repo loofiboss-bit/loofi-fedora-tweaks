@@ -1,6 +1,6 @@
 Name:           loofi-fedora-tweaks
 Epoch:          1
-Version:        39.1.0
+Version:        39.2.0
 Release:        1%{?dist}
 Summary:        Fedora apps, desktop tweaks, health, and updates utility
 
@@ -116,6 +116,11 @@ appstream-util validate-relax --nonet %{name}.metainfo.xml
 %{_mandir}/man1/%{name}.1*
 
 %changelog
+* Tue Dec 29 2026 Loofi <loofi@example.com> - 39.2.0-1
+- Harmony UI/UX polish: unified borders, crisp Guide menu divider, and 100-200%% scaling fixes
+- Human-readable Overview update/activity summaries, compact Everyday guides, and SecurityTab log fix
+- Synchronized Swedish (sv.qm) translations and automated subcontrol clipping checks
+
 * Fri Dec 18 2026 Loofi <loofi@example.com> - 39.1.0-1
 - Harmony dashboard, local health comparisons and portable Blueprint revisions
 - Improve settings search, app selection and source-specific update status

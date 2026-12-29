@@ -36,7 +36,13 @@ QToolTip {
 }
 
 /* Shell and navigation */
-QWidget#sidebarContainer,
+QWidget#sidebarContainer {
+    background-color: $color_surface;
+    border: none;
+    border-right: $border_width solid $color_surface_outline;
+    outline: none;
+}
+
 QTreeWidget#sidebar,
 QTreeWidget#destinationSidebar {
     background-color: $color_surface;
@@ -101,11 +107,20 @@ QPushButton#globalSearchAffordance {
     text-align: left;
 }
 
-QFrame#pageHeader,
-QFrame#breadcrumbBar,
+QFrame#pageHeader {
+    background-color: $color_window;
+    border: none;
+}
+
+QFrame#breadcrumbBar {
+    background-color: $color_surface;
+    border-bottom: $border_width solid $color_surface_outline;
+}
+
 QFrame#statusBar {
     background-color: $color_surface;
-    border-bottom: $border_width solid $color_border;
+    border: none;
+    border-top: $border_width solid $color_surface_outline;
 }
 
 QLabel#pageHeaderTitle,
@@ -132,7 +147,7 @@ QFrame#profileCard,
 QFrame#monitorCard,
 QFrame#hwCard {
     background-color: $color_surface;
-    border: $border_width solid $color_border;
+    border: $border_width solid $color_surface_outline;
     border-radius: $radius_card;
 }
 
@@ -208,6 +223,56 @@ QDoubleSpinBox {
 QPushButton,
 QToolButton {
     font-weight: $control_weight;
+}
+
+QToolButton[popupMode="1"],
+QToolButton#resumeGuideButton {
+    padding: 0 34px 0 $space_3;
+}
+
+QToolButton::menu-button {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    width: 26px;
+    border: none;
+    border-left: $border_width solid $color_border;
+    border-top-right-radius: $radius_control;
+    border-bottom-right-radius: $radius_control;
+    background-color: transparent;
+}
+
+QToolButton::menu-button:hover {
+    background-color: $color_hover;
+    border-left-color: $color_accent;
+}
+
+QToolButton::menu-button:pressed {
+    background-color: $color_selected;
+}
+
+QToolButton::menu-button:disabled {
+    border-left-color: $color_disabled_text;
+}
+
+QComboBox {
+    padding: 0 $space_3;
+}
+
+QComboBox QAbstractItemView {
+    background-color: $color_surface;
+    color: $color_text;
+    border: $border_width solid $color_border;
+    border-radius: $radius_control;
+    padding: $space_1;
+    selection-background-color: $color_selected;
+    selection-color: $color_accent;
+    outline: none;
+}
+
+QComboBox QAbstractItemView::item {
+    min-height: $control_min_height;
+    padding: 0 $space_3;
+    border-radius: $radius_control;
 }
 
 QPushButton:hover,
@@ -505,6 +570,50 @@ QWidget#hardwareReading[divider="true"] {
     border-left: $border_width solid $color_surface_outline;
 }
 
+QWidget#suggestionRow[divider="true"] {
+    border-top: $border_width solid $color_surface_outline;
+}
+
+QWidget#maintenanceColumn[divider="true"] {
+    border-left: $border_width solid $color_surface_outline;
+}
+
+QPushButton#quickActionButton {
+    background-color: $color_surface;
+    color: $color_text;
+    border: $border_width solid $color_border;
+    border-radius: $radius_card;
+    padding: $space_2 $space_4;
+}
+
+QPushButton#quickActionButton:hover {
+    background-color: $color_hover;
+    color: $color_text;
+    border-color: $color_accent;
+}
+
+QPushButton#quickActionButton:focus {
+    border: $focus_width solid $color_focus;
+}
+
+QToolButton#toastCloseBtn,
+QToolButton#notifDismissBtn {
+    min-width: 28px;
+    min-height: 28px;
+    padding: $space_1;
+    background-color: transparent;
+    color: $color_text_muted;
+    border: $border_width solid transparent;
+    border-radius: $radius_control;
+}
+
+QToolButton#toastCloseBtn:hover,
+QToolButton#notifDismissBtn:hover {
+    background-color: $color_hover;
+    color: $color_text;
+    border-color: $color_accent;
+}
+
 QFrame#clickableCard:hover,
 QFrame[clickableCard="true"]:hover {
     background-color: $color_hover;
@@ -736,7 +845,7 @@ QFrame#actionCenterWorkItem,
 QFrame#taskSummary,
 QFrame#confirmationRiskPanel {
     background-color: $color_surface;
-    border: $border_width solid $color_border;
+    border: $border_width solid $color_surface_outline;
     border-radius: $radius_card;
 }
 
@@ -830,6 +939,8 @@ QToolButton#tweakRowActions {
     min-height: $control_min_height;
 }
 QFrame#tweaksFilters QPushButton:checked,
+QPushButton#tweaksSubview_settings:checked,
+QPushButton#tweaksSubview_profiles:checked,
 QToolButton#tweakFavorite:checked {
     background-color: $color_accent;
     color: $color_accent_text;
@@ -865,7 +976,9 @@ QLabel#applicationSourceBadge {
 }
 QFrame#installReviewCard {
     background-color: $color_surface_raised;
-    border-top: $border_width solid $color_border;
+    border: none;
+    border-top: $border_width solid $color_surface_outline;
+    border-radius: 0;
 }
 QPushButton#tweakSegment {
     min-height: $control_min_height;
@@ -906,23 +1019,13 @@ QFrame[componentCard="true"][surfaceRole="settings"] {
 QFrame[settingRow="true"] {
     background-color: transparent;
     border: none;
-    border-bottom: $border_width solid $color_border;
+    border-bottom: $border_width solid $color_surface_outline;
     border-radius: 0;
     padding: 2px 0;
 }
-QLabel#settingRowFeedback[feedbackKind="saved"] {
-    color: $color_success;
-}
-QLabel#settingRowFeedback[feedbackKind="changed"],
-QLabel#settingRowFeedback[feedbackKind="restart"] {
-    color: $color_warning;
-}
-QLabel#settingRowFeedback[feedbackKind="error"] {
-    color: $color_error;
-}
 QWidget#applicationRow {
     background-color: $color_surface;
-    border-bottom: $border_width solid $color_border;
+    border-bottom: $border_width solid $color_surface_outline;
 }
 QListWidget#installApplicationList {
     border: none;
@@ -936,11 +1039,6 @@ QListWidget#installApplicationList::item {
 QLabel#applicationRowScope,
 QLabel#applicationRowIdentifier {
     color: $color_text_muted;
-}
-QFrame#installReviewCard {
-    border: none;
-    border-top: $border_width solid $color_border;
-    border-radius: 0;
 }
 QLabel#sidebarBrandTitle {
     color: $color_text;
@@ -989,18 +1087,9 @@ QProgressBar#metricProgressBar::chunk {
 }
 QFrame#overviewNotice {
     background-color: $color_surface;
-    border: $border_width solid $color_border;
+    border: $border_width solid $color_surface_outline;
     border-radius: $radius_card;
     padding: $space_2 $space_3;
-}
-QFrame#pageHeader {
-    background-color: $color_window;
-    border: none;
-}
-QFrame#statusBar {
-    background-color: $color_surface;
-    border: none;
-    border-top: $border_width solid $color_border;
 }
 QTreeWidget#destinationSidebar::branch {
     background-color: transparent;
@@ -1021,7 +1110,7 @@ QHeaderView::section {
     border-bottom: $border_width solid $color_border;
 }
 QGroupBox {
-    border: $border_width solid $color_border;
+    border: $border_width solid $color_surface_outline;
     border-radius: $radius_card;
     margin-top: $space_6;
     padding: $space_4;
@@ -1050,14 +1139,43 @@ QCheckBox, QRadioButton {
     min-height: $control_min_height;
     spacing: $space_2;
 }
-QCheckBox::indicator:unchecked {
-    width: 20px;
-    height: 20px;
-    background-color: $color_surface_raised;
-    border: $border_width solid $color_border;
+QCheckBox::indicator {
+    width: 18px;
+    height: 18px;
     border-radius: $space_1;
 }
+QCheckBox::indicator:unchecked {
+    background-color: $color_surface_raised;
+    border: $border_width solid $color_border;
+}
+QCheckBox::indicator:unchecked:hover {
+    border-color: $color_accent;
+}
+QCheckBox::indicator:checked {
+    background-color: $color_accent;
+    border: $border_width solid $color_accent;
+}
 QCheckBox::indicator:disabled {
+    background-color: $color_disabled_surface;
+    border-color: $color_disabled_text;
+}
+QRadioButton::indicator {
+    width: 18px;
+    height: 18px;
+    border-radius: 9px;
+}
+QRadioButton::indicator:unchecked {
+    background-color: $color_surface_raised;
+    border: $border_width solid $color_border;
+}
+QRadioButton::indicator:unchecked:hover {
+    border-color: $color_accent;
+}
+QRadioButton::indicator:checked {
+    background-color: $color_accent;
+    border: $focus_width solid $color_accent;
+}
+QRadioButton::indicator:disabled {
     background-color: $color_disabled_surface;
     border-color: $color_disabled_text;
 }

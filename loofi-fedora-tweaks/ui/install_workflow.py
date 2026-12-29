@@ -127,9 +127,17 @@ class InstallWorkflowPage(ApplicationDiscoveryMixin, QWidget):
         self.category_filter = QComboBox()
         self.category_filter.setObjectName("installCategoryFilter")
         self.category_filter.setAccessibleName(self.tr("Application category"))
+        self.category_filter.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.category_filter.setMinimumContentsLength(12)
         self.category_filter.addItem(self.tr("All categories"), "")
         for category in self.catalog.categories():
             self.category_filter.addItem(category, category)
+        self.category_filter.setMinimumWidth(
+            max(
+                self.category_filter.fontMetrics().horizontalAdvance(self.category_filter.itemText(i))
+                for i in range(self.category_filter.count())
+            ) + 56
+        )
         self.category_filter.currentIndexChanged.connect(self._refresh_rows)
         filter_row.addWidget(self.category_filter)
         self.intro.body.addLayout(filter_row)

@@ -1,5 +1,12 @@
 # Changelog
 
+## [39.2.0] - 2026-12-29 - "Harmony"
+
+- **Controls, Borders & Scaling (100–200%):** Fix text-vs-chevron overlap on the header `Guide:` menu button (`QToolButton::menu-button` divider + reserved padding + elision), style `QComboBox` popups, `QCheckBox`/`QRadioButton` indicators, and Tweaks `Settings`/`Profiles` active toggles, unify subtle surface outlines vs interactive control borders, add a sidebar edge border, deduplicate conflicting QSS rules in `base.qss`, and remove obsolete `.qss.bak` backups.
+- **Overview & Everyday UX Clarity:** Replace leaked internal strings with readable prose (`System: check required · Flatpak: check required`, resolved `ActionCatalog` titles such as `Window translucency` instead of raw slugs like `set-kde-translucency`, and `KDE Plasma` instead of `kde`), align Overview and Blueprint margins with `PageHeader`, add hairline row/column dividers to `Next steps` and `Maintenance`, left-align Maintenance action links, refine `Quick actions`, make `Everyday guides` compact and responsive, and expand `Health` symptom cards to 3 columns on wide screens.
+- **Scaling Hardening, Bug Fixes & Automated Guards:** Fix `SecurityTab.log()` crash (`'QPlainTextEdit' object has no attribute 'append'`) across Firewall/Privacy/USB/Sandbox actions and display inline firewall status feedback, remove rigid `setFixedSize` clipping bugs in `NotificationToast`, `NotificationPanel`, `DependencyDoctor`, and `FingerprintDialog`, switch notification cards to plain text (preventing raw HTML interpolation), eliminate `utils.audit` deprecation warnings in `tests/test_commands.py`, and upgrade `scripts/capture_control_center_screenshots.py` to verify `QToolButton` `SC_ToolButton` / `SC_ToolButtonMenu` subcontrol clearance across themes and scaling.
+- **Swedish Localization (`sv`):** Expand `sv.ts` and recompile `sv.qm` to cover Overview, GuidePanel, HardwareStrip, Notifications, FingerprintDialog, and remaining Harmony UI labels.
+
 ## [39.1.0] - 2026-12-18 - "Harmony"
 
 - Put compact hardware trends, recommendations and quick actions first. Share local samples between Overview and Health and separate slow probes from interactive refreshes.

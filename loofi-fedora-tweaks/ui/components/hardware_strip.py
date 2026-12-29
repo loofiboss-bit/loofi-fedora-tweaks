@@ -122,7 +122,7 @@ class _Reading(QWidget):
         column.addWidget(self.value)
         self.graph = MetricGraph(title, "°C" if icon == "temperature" else "%", self)
         self.graph.tone = tone
-        self.graph.setFixedHeight(tokens.space_8)
+        self.graph.setFixedHeight(max(tokens.space_8, int(self.fontMetrics().height() * 2)))
         column.addWidget(self.graph)
 
     def update_value(self, reading, source):

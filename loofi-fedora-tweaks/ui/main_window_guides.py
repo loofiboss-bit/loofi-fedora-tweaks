@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QAction
-from PyQt6.QtWidgets import QMenu, QToolButton, QWidget
+from PyQt6.QtGui import QAction, QFontMetrics
+from PyQt6.QtWidgets import QMenu, QSizePolicy, QToolButton, QWidget
 
 if TYPE_CHECKING:
     from core.tasks.guides import GuideTarget
@@ -40,6 +40,12 @@ class GuideNavigationMixin:
         self._resume_guide_button.setObjectName("resumeGuideButton")
         self._resume_guide_button.setText(self.tr("Guide"))
         self._resume_guide_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        policy = getattr(QSizePolicy, "Policy", None)
+        if policy is not None and hasattr(policy, "Maximum") and hasattr(policy, "Fixed"):
+            self._resume_guide_button.setSizePolicy(policy.Maximum, policy.Fixed)
+        tb_style = getattr(Qt, "ToolButtonStyle", None)
+        if tb_style is not None and hasattr(tb_style, "ToolButtonTextOnly"):
+            self._resume_guide_button.setToolButtonStyle(tb_style.ToolButtonTextOnly)
         # Qt exposes this mode's menu as an accessible child and retains the
         # focus action. Keep both the main button and its arrow opening options.
         self._resume_guide_button.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
@@ -82,7 +88,15 @@ class GuideNavigationMixin:
         if self._active_guide_id:
             guide = GUIDES_BY_ID[self._active_guide_id]
             title = self.tr(guide.title)
-            button.setText(self.tr("Guide: %1").replace("%1", title))
+            full_label = self.tr("Guide: %1").replace("%1", title)
+            elide_mode = getattr(getattr(Qt, "TextElideMode", None), "ElideRight", None)
+            if elide_mode is not None and hasattr(button, "font"):
+                fm = QFontMetrics(button.font())
+                max_text_width = max(210, int(fm.height() * 17))
+                display_label = fm.elidedText(full_label, elide_mode, max_text_width)
+            else:
+                display_label = full_label
+            button.setText(display_label)
             button.setAccessibleName(self.tr("Active Fedora guide: %1").replace("%1", title))
             next_step = None
             progress_unavailable = False
@@ -110,8 +124,13 @@ class GuideNavigationMixin:
                 button.setToolTip(self.tr("%1 — next: %2").replace("%1", title).replace("%2", self.tr(next_step.title)))
             self._return_to_guide_action.setText(self.tr("Return to %1").replace("%1", title))
             button.setVisible(True)
+            button.updateGeometry()
         else:
             button.hide()
+        frame = getattr(self, "_breadcrumb_frame", None)
+        reflow = getattr(frame, "_reflow_title", None)
+        if callable(reflow):
+            reflow()
 
     def _resume_active_guide(self: Any) -> None:
         """Return to Overview with the active saved guide selected."""

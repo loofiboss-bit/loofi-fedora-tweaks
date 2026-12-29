@@ -144,6 +144,7 @@ class SecurityTab(QWidget, PluginInterface):
         main_layout.addWidget(self.pages, 1)
 
         self.activity_details = DetailsDisclosure(summary=self.tr("Show activity log"))
+        self.activity_details.content_layout.setContentsMargins(16, 4, 16, 12)
         self.log_text = self.activity_details.details
         self.log_text.setAccessibleName(self.tr("Activity log"))
         main_layout.addWidget(self.activity_details)
@@ -579,7 +580,10 @@ class SecurityTab(QWidget, PluginInterface):
     def _create_firewall_section(self: typing.Any) -> QGroupBox:
         """Create firewall control section (absorbed from PrivacyTab)."""
         group = QGroupBox(self.tr("Firewall (firewalld)"))
-        fw_layout = QHBoxLayout(group)
+        outer = QVBoxLayout(group)
+        outer.setSpacing(10)
+        fw_layout = QHBoxLayout()
+        fw_layout.setSpacing(10)
 
         btn_fw_status = QPushButton(self.tr("Check Status"))
         btn_fw_status.setAccessibleName(self.tr("Check Firewall Status"))
@@ -596,6 +600,15 @@ class SecurityTab(QWidget, PluginInterface):
         btn_fw_disable.clicked.connect(self._disable_firewall)
         fw_layout.addWidget(btn_fw_disable)
 
+        outer.addLayout(fw_layout)
+
+        self.firewall_status_label = QLabel("")
+        self.firewall_status_label.setObjectName("cardDescription")
+        self.firewall_status_label.setWordWrap(True)
+        self.firewall_status_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.firewall_status_label.hide()
+        outer.addWidget(self.firewall_status_label)
+
         return group
 
     def _check_firewall_status(self: typing.Any) -> typing.Any:
@@ -611,6 +624,10 @@ class SecurityTab(QWidget, PluginInterface):
             )
         if observation.observed_at:
             message += " " + self.tr("Observed at %1.").replace("%1", observation.observed_at)
+        status_label = getattr(self, "firewall_status_label", None)
+        if status_label is not None:
+            status_label.setText(message)
+            status_label.show()
         self.log(message)
 
     def _enable_firewall(self: typing.Any) -> typing.Any:
@@ -673,4 +690,8 @@ class SecurityTab(QWidget, PluginInterface):
 
     def log(self: typing.Any, message: str) -> typing.Any:
         """Add message to log."""
-        self.log_text.append(message)
+        text = str(message)
+        if hasattr(self.log_text, "appendPlainText"):
+            self.log_text.appendPlainText(text)
+        else:
+            self.log_text.append(text)

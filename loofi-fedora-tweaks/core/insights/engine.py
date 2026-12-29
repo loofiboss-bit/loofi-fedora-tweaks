@@ -564,7 +564,37 @@ class InsightsEngine:
                 )
             )
             if needs_check:
-                reason = str(updates.get("detail") or "No recent update check")
+                raw_detail = str(updates.get("detail") or "")
+                if not raw_detail or any(token in raw_detail for token in ("up_to_date", "unchecked", "missing_tool")):
+                    status_labels = {
+                        "unchecked": "not checked",
+                        "up_to_date": "up to date",
+                        "available": "updates available",
+                        "error": "check failed",
+                        "missing_tool": "tool missing",
+                        "unsupported": "unsupported",
+                        "stale": "check required",
+                    }
+                    parts = []
+                    for src in sources:
+                        if not isinstance(src, Mapping):
+                            continue
+                        name = str(src.get("source", "") or "").strip()
+                        if not name:
+                            continue
+                        label = name[:1].upper() + name[1:]
+                        raw_state = str(src.get("status", "unchecked") or "unchecked")
+                        count = src.get("count")
+                        if src.get("stale", False):
+                            state_text = "check required"
+                        elif raw_state == "available" and isinstance(count, int) and not isinstance(count, bool) and count > 0:
+                            state_text = f"{count} available"
+                        else:
+                            state_text = status_labels.get(raw_state, raw_state.replace("_", " "))
+                        parts.append(f"{label}: {state_text}")
+                    reason = " · ".join(parts) if parts else (raw_detail or "No recent update check")
+                else:
+                    reason = raw_detail
                 evidence = (InsightEvidence("updates", "Observation state", reason),)
                 results.append(
                     SystemInsight(

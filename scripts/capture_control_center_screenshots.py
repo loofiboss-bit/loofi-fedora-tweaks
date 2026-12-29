@@ -56,7 +56,18 @@ def capture(out: Path, scale: str, large_text: bool, installed_view: bool = Fals
     isolated_env = {f"XDG_{name}_HOME": str(fixture_root / name.lower()) for name in ("CONFIG", "DATA", "CACHE", "STATE")}
     from PyQt6.QtCore import Qt
     from PyQt6.QtGui import QFont
-    from PyQt6.QtWidgets import QApplication, QAbstractButton, QComboBox, QLabel, QScrollArea, QStyle, QStyleOptionComboBox, QTableWidget
+    from PyQt6.QtWidgets import (
+        QApplication,
+        QAbstractButton,
+        QComboBox,
+        QLabel,
+        QScrollArea,
+        QStyle,
+        QStyleOptionComboBox,
+        QStyleOptionToolButton,
+        QTableWidget,
+        QToolButton,
+    )
     from ui.design import semantic_qcolor
     from core.platform.profile import DeploymentBackend, DesktopEnvironment, PlatformProfile, SessionType
     from core.navigation.routes import all_shell_routes
@@ -143,9 +154,9 @@ def capture(out: Path, scale: str, large_text: bool, installed_view: bool = Fals
                 seen.add(canonical)
         route_states = [(route, "") for route in routes]
         if include_v33_subviews:
-            # Qualify the accessible guide menu and its shell layout together
-            # with the v33 subviews, using the isolated fixture's empty progress.
-            window._set_active_guide("make-fedora-yours")
+            # Qualify the accessible guide menu with a long guide title and its
+            # shell layout together with the v33 subviews, using empty progress.
+            window._set_active_guide("maintain-your-system")
             route_states = []
             for route in routes:
                 if route == "tweaks":
@@ -244,7 +255,32 @@ def capture(out: Path, scale: str, large_text: bool, installed_view: bool = Fals
                             if not button.isVisibleTo(window) or not button.text().strip():
                                 continue
                             icon_width = button.iconSize().width() + 8 if not button.icon().isNull() else 0
-                            available = max(0, button.contentsRect().width() - icon_width - 18)
+                            if (
+                                isinstance(button, QToolButton)
+                                and button.popupMode() == QToolButton.ToolButtonPopupMode.MenuButtonPopup
+                            ):
+                                option = QStyleOptionToolButton()
+                                button.initStyleOption(option)
+                                label_rect = button.style().subControlRect(
+                                    QStyle.ComplexControl.CC_ToolButton,
+                                    option,
+                                    QStyle.SubControl.SC_ToolButton,
+                                    button,
+                                )
+                                menu_rect = button.style().subControlRect(
+                                    QStyle.ComplexControl.CC_ToolButton,
+                                    option,
+                                    QStyle.SubControl.SC_ToolButtonMenu,
+                                    button,
+                                )
+                                content_width = (
+                                    label_rect.width()
+                                    if label_rect.width() > 0
+                                    else max(0, button.contentsRect().width() - menu_rect.width())
+                                )
+                                available = max(0, content_width - icon_width - 16)
+                            else:
+                                available = max(0, button.contentsRect().width() - icon_width - 18)
                             required = button.fontMetrics().horizontalAdvance(button.text())
                             if required > available + 1:
                                 control_text_clipping.append({"type": "button", "name": button.objectName(), "text": button.text(), "available": available, "required": required})

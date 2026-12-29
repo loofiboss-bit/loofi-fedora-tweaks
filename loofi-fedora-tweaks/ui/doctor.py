@@ -33,7 +33,9 @@ class DependencyDoctor(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle(self.tr("Dependency Doctor"))
-        self.setFixedSize(400, 500)
+        line_height = max(14, self.fontMetrics().height())
+        self.setMinimumSize(400, 440)
+        self.resize(max(440, int(line_height * 28)), max(500, int(line_height * 32)))
 
         layout = QVBoxLayout()
         self.setLayout(layout)
