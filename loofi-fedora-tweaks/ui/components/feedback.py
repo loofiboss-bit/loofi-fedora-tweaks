@@ -10,6 +10,7 @@ from PyQt6.QtWidgets import (
     QLabel,
     QPlainTextEdit,
     QProgressBar,
+    QSizePolicy,
     QStyle,
     QToolButton,
     QVBoxLayout,
@@ -60,6 +61,7 @@ class StatusBadge(QFrame):
     ) -> None:
         super().__init__(parent)
         self.setObjectName("statusBadge")
+        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
         row = QHBoxLayout(self)
         row.setContentsMargins(8, 4, 8, 4)
         row.setSpacing(8)
@@ -95,8 +97,10 @@ class InlineNotice(QFrame):
     ) -> None:
         super().__init__(parent)
         self.setObjectName("inlineNotice")
+        self.setProperty("inlineNotice", True)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         row = QHBoxLayout(self)
-        row.setContentsMargins(12, 12, 12, 12)
+        row.setContentsMargins(14, 10, 14, 10)
         row.setSpacing(10)
         row.setAlignment(Qt.AlignmentFlag.AlignVCenter)
         self.icon_label = QLabel()
@@ -146,6 +150,7 @@ class _MessageState(QFrame):
 
     def __init__(self, title: str, message: str = "", parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         self.body = QVBoxLayout(self)
         self.body.setContentsMargins(16, 12, 16, 12)
         self.body.setSpacing(8)

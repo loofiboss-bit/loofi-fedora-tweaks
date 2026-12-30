@@ -36,6 +36,7 @@ from version import __app_name__, __version__, __version_codename__
 
 from ui.components import (
     ActionBar,
+    Card,
     DangerButton,
     PageScaffold,
     SecondaryButton,
@@ -131,8 +132,7 @@ class SettingsTab(QWidget, PluginInterface):
     def _scaffold_page(page: QWidget, accessible_name: str, description: str) -> QScrollArea:
         """Wrap one settings route in the shared bounded page scaffold."""
         page.setObjectName("settingsContent")
-        page.setMaximumWidth(960)
-        scaffold = PageScaffold(accessible_name, description)
+        scaffold = PageScaffold(accessible_name, description, fluid=True)
         scaffold.add_widget(page)
         scaffold.content_layout.addStretch()
         scroll = QScrollArea()
@@ -179,10 +179,17 @@ class SettingsTab(QWidget, PluginInterface):
     def _build_appearance_tab(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setSpacing(8)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(12)
+
+        card = Card()
+        card.setProperty("surfaceRole", "settings")
+        card.body.setContentsMargins(16, 8, 16, 8)
+        card.body.setSpacing(0)
 
         self.theme_combo = QComboBox()
         self.theme_combo.setAccessibleName(self.tr("Theme selector"))
+        self.theme_combo.setMaximumWidth(260)
         self.theme_combo.addItems(["dark", "light", "highcontrast"])
         self.theme_combo.setCurrentText(self._mgr.get("theme"))
         self.theme_combo.currentTextChanged.connect(self._on_theme_changed)
@@ -191,7 +198,7 @@ class SettingsTab(QWidget, PluginInterface):
             self.tr("Choose dark, light, or high contrast when system theme following is off."),
             self.theme_combo,
         )
-        layout.addWidget(self._setting_rows["theme"])
+        card.add_widget(self._setting_rows["theme"])
 
         self.follow_system_cb = QCheckBox(self.tr("Follow system theme"))
         self.follow_system_cb.setAccessibleName(self.tr("Follow system theme"))
@@ -202,7 +209,7 @@ class SettingsTab(QWidget, PluginInterface):
             self.tr("Follow the desktop light or dark mode with Loofi colors."),
             self.follow_system_cb,
         )
-        layout.addWidget(self._setting_rows["follow_system_theme"])
+        card.add_widget(self._setting_rows["follow_system_theme"])
         self._sync_theme_dependency()
 
         from utils.i18n import I18nManager
@@ -210,6 +217,7 @@ class SettingsTab(QWidget, PluginInterface):
         self.language_combo = QComboBox()
         self.language_combo.setObjectName("settingsLanguageCombo")
         self.language_combo.setAccessibleName(self.tr("Application language"))
+        self.language_combo.setMaximumWidth(260)
         self.language_combo.addItem(self.tr("English"), "en")
         self.language_combo.addItem(self.tr("Svenska (Swedish)"), "sv")
         self.language_combo.addItem(self.tr("System default"), "system")
@@ -222,7 +230,8 @@ class SettingsTab(QWidget, PluginInterface):
             self.tr("Choose English, Swedish, or system language. Reopen Loofi to apply all translated labels."),
             self.language_combo,
         )
-        layout.addWidget(self._setting_rows["locale"])
+        card.add_widget(self._setting_rows["locale"])
+        layout.addWidget(card)
 
         reset_appearance_btn = SecondaryButton(self.tr("Reset Appearance"))
         reset_appearance_btn.setAccessibleName(self.tr("Reset Appearance"))

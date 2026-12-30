@@ -5,12 +5,13 @@ from __future__ import annotations
 import time
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QPushButton
+from PyQt6.QtWidgets import QHBoxLayout, QPushButton
 
 from core.diagnostics.adaptive import MAX_GAP
 from core.tasks.next_steps import all_insights
 from services.system.dashboard import DashboardSnapshot
 from ui.components import Card, DetailsDisclosure, InlineNotice
+from ui.components.layout import AdaptiveGrid
 from ui.troubleshoot_widget import TroubleshootWidget
 
 
@@ -33,31 +34,45 @@ class FixWorkflowPage(TroubleshootWidget):
         self._dashboard = None
         self.observations = Card(self.tr("Local observations"), self.tr("Waiting for fresh readings…"))
         self.observations.setObjectName("healthLocalObservations")
+        self.observations.body.setContentsMargins(16, 10, 16, 10)
+        self.observations.body.setSpacing(4)
         self.observations.description_label.setTextFormat(Qt.TextFormat.PlainText)
         self.observation_details = DetailsDisclosure(summary=self.tr("Measurements and comparison"))
         self.observations.add_widget(self.observation_details)
         self.scaffold.content_layout.insertWidget(0, self.observations)
         self.observations.hide()
 
+        self.secondary_grid = AdaptiveGrid(min_column_width=360, column_breakpoints=((0, 1), (780, 2)))
+        self.secondary_grid.setObjectName("healthSecondaryGrid")
+
         check_card = Card(
             self.tr("System Check & Health Trends"),
             self.tr("Run a full read-only health check, compare saved snapshots, and review recurring trends."),
         )
         check_card.setObjectName("healthSystemCheckCard")
+        check_actions = QHBoxLayout()
+        check_actions.setContentsMargins(0, 4, 0, 0)
+        check_actions.setSpacing(8)
         self.open_system_check_button = QPushButton(self.tr("Open System Check & Trends"))
         self.open_system_check_button.setObjectName("healthOpenSystemCheck")
         self.open_system_check_button.setAccessibleName(self.tr("Open System Check and Health Trends"))
         self.open_system_check_button.clicked.connect(
             lambda _checked=False: self.routeRequested.emit("maintenance:health-timeline", {})
         )
-        check_card.add_widget(self.open_system_check_button)
-        self.scaffold.add_widget(check_card)
+        check_actions.addWidget(self.open_system_check_button)
+        check_actions.addStretch(1)
+        check_card.body.addStretch(1)
+        check_card.body.addLayout(check_actions)
+        self.secondary_grid.add_card(check_card)
 
         maintenance = Card(
             self.tr("Everyday maintenance"),
             self.tr("Run one reviewed operation and see its verified result here."),
         )
         maintenance.setObjectName("healthMaintenance")
+        maint_actions = QHBoxLayout()
+        maint_actions.setContentsMargins(0, 4, 0, 0)
+        maint_actions.setSpacing(8)
         for action_id, label in (
             ("fstrim-all", self.tr("Trim supported storage")),
             ("dnf-clean-all", self.tr("Clean package metadata cache")),
@@ -65,7 +80,9 @@ class FixWorkflowPage(TroubleshootWidget):
             button = QPushButton(label)
             button.setObjectName(f"healthAction_{action_id}")
             button.clicked.connect(lambda _checked=False, selected=action_id: self.maintenanceRequested.emit(selected))
-            maintenance.add_widget(button)
+            maint_actions.addWidget(button)
+        maint_actions.addStretch(1)
+        maintenance.body.addLayout(maint_actions)
         self.health_notice = InlineNotice(
             self.tr("Ready"),
             self.tr("Choose a maintenance task or start with a symptom above."),
@@ -73,7 +90,8 @@ class FixWorkflowPage(TroubleshootWidget):
         )
         self.health_notice.setObjectName("healthActionNotice")
         maintenance.add_widget(self.health_notice)
-        self.scaffold.add_widget(maintenance)
+        self.secondary_grid.add_card(maintenance)
+        self.scaffold.add_widget(self.secondary_grid)
 
     def set_dashboard_controller(self, controller) -> None:
         if self._dashboard is controller:

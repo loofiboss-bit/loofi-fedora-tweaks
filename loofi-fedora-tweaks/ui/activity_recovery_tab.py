@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QGridLayout,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QSizePolicy,
@@ -193,6 +194,7 @@ class ActivityRecoveryTab(QWidget, PluginInterface):
         self.scaffold = PageScaffold(
             self.tr("Activity"),
             self.tr("Review trusted local change history and prepare only supported recovery actions."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
 
@@ -350,6 +352,7 @@ class ActivityRecoveryTab(QWidget, PluginInterface):
             self.tr("Choose Load activity to read supported local history."),
         )
         self.empty_state.setObjectName("activityEmptyState")
+        self.empty_state.setMaximumHeight(240)
         self.empty_state.body.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty_load_button = PrimaryButton(
             self.tr("Load activity"),
@@ -364,7 +367,7 @@ class ActivityRecoveryTab(QWidget, PluginInterface):
             0,
             Qt.AlignmentFlag.AlignHCenter,
         )
-        self.scaffold.add_widget(self.empty_state, 1)
+        self.scaffold.add_widget(self.empty_state)
 
         self.detail_card = Card(
             self.tr("Change details"),
@@ -401,9 +404,15 @@ class ActivityRecoveryTab(QWidget, PluginInterface):
         self.history_details.add_widget(self.related_label)
         self.detail_card.add_widget(self.history_details)
         self.detail_card.add_widget(self.recovery_guidance)
-        self.detail_card.add_widget(self.review_button)
-        self.detail_card.add_widget(self.check_result_button)
+        detail_actions = QHBoxLayout()
+        detail_actions.setContentsMargins(0, 4, 0, 0)
+        detail_actions.setSpacing(8)
+        detail_actions.addWidget(self.review_button)
+        detail_actions.addWidget(self.check_result_button)
+        detail_actions.addStretch(1)
+        self.detail_card.body.addLayout(detail_actions)
         self.scaffold.add_widget(self.detail_card)
+        self.scaffold.content_layout.addStretch()
 
     def remember_run_id(self, run_id: str) -> None:
         """Find and select one exact persisted run without substituting another."""
@@ -430,6 +439,7 @@ class ActivityRecoveryTab(QWidget, PluginInterface):
         self.activity_actions.setVisible(state.state != "initial")
         self.feedback.setVisible(state.state != "initial")
         self.empty_load_button.setVisible(state.state == "initial")
+        self.load_button.setVisible(state.state in {"initial", "error", "loading"} or not state.refresh_enabled)
         self.refresh_button.setEnabled(state.refresh_enabled)
         self.load_more_button.setEnabled(state.load_more_enabled)
         self.review_button.setVisible(state.recovery_review_visible)

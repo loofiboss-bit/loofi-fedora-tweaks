@@ -8,7 +8,7 @@ from typing import Any, cast
 from core.tasks.update_flow import UpdateStatus
 from core.tasks import UPDATE_SOURCES, UpdateOverviewState, UpdateSourceState, update_cta
 from services.software.update_overview import Source, UpdateOverviewService
-from PyQt6.QtCore import pyqtSignal
+from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ui.components import Card, InlineNotice, PageScaffold, PrimaryButton, StatusBadge
@@ -49,6 +49,7 @@ class UpdateWorkflowPage(QWidget):
         self.scaffold = PageScaffold(
             self.tr("Update"),
             self.tr("Review each source independently. Loofi never reboots automatically."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
         self.sources_button = QuietButton(self.tr("View package sources"), description=self.tr("Inspect locally configured DNF sources in Apps."))
@@ -82,6 +83,8 @@ class UpdateWorkflowPage(QWidget):
         self._diagnose_buttons: dict[str, QuietButton] = {}
         for source in UPDATE_SOURCES:
             self._add_source_card(source)
+        self.secondary_grid = AdaptiveGrid(min_column_width=360, column_breakpoints=((0, 1), (780, 2)))
+        self.secondary_grid.setObjectName("updateSecondaryGrid")
         from ui.flatpak_updates import FlatpakUpdatesCard
         self.flatpak_updates = FlatpakUpdatesCard(parent=self)
         self.flatpak_updates.checkStarted.connect(self._on_flatpak_check_started)
@@ -90,12 +93,13 @@ class UpdateWorkflowPage(QWidget):
         self.flatpak_updates.actionReviewRequested.connect(self.actionReviewRequested.emit)
         self.flatpak_updates.routeRequested.connect(self.contextRouteRequested.emit)
         self.flatpak_updates.stopped.connect(self._notify_stopped)
-        self.scaffold.add_widget(self.flatpak_updates)
+        self.secondary_grid.add_card(self.flatpak_updates)
         from ui.restart_advice import RestartAdviceCard
 
         self.restart_advice = RestartAdviceCard(parent=self)
         self.restart_advice.stopped.connect(self._notify_stopped)
-        self.scaffold.add_widget(self.restart_advice)
+        self.secondary_grid.add_card(self.restart_advice)
+        self.scaffold.add_widget(self.secondary_grid)
         from ui.upgrade_preparation import UpgradePreparationCard
 
         self.preparation = UpgradePreparationCard(parent=self)
@@ -128,7 +132,7 @@ class UpdateWorkflowPage(QWidget):
         card.setProperty("surfaceRole", "source")
         status = StatusBadge(self.tr("Not checked"), kind="neutral")
         status.setObjectName(f"update{source.title()}Status")
-        card.add_widget(status)
+        card.body.addWidget(status, 0, Qt.AlignmentFlag.AlignLeft)
         details = QLabel()
         details.setObjectName(f"update{source.title()}Details")
         details.setWordWrap(True)
@@ -139,22 +143,28 @@ class UpdateWorkflowPage(QWidget):
         checked.setProperty("supportingText", True)
         card.add_widget(checked)
         self._checked_labels[source] = checked
+        card.body.addStretch(1)
+        action_row = QHBoxLayout()
+        action_row.setContentsMargins(0, 4, 0, 0)
+        action_row.setSpacing(8)
         button = PrimaryButton(
             self.tr("Check"),
             description=self.tr("Check this update source"),
         )
         button.setObjectName(f"update{source.title()}Button")
         button.clicked.connect(lambda _checked=False, selected=source: self._request_source(selected))
-        card.add_widget(button)
+        action_row.addWidget(button)
         again = QuietButton(self.tr("Check again"), description=self.tr("Read fresh update candidates without restarting the previous update."))
         again.clicked.connect(lambda _checked=False, selected=source: self.sourceActionRequested.emit(selected, "check"))
-        card.add_widget(again)
+        action_row.addWidget(again)
         self._check_again_buttons[source] = again
         diagnose = QuietButton(self.tr("Diagnose"), description=self.tr("Open read-only Health checks for this source and its recorded run."))
         diagnose.setObjectName(f"update{source.title()}Diagnose")
         diagnose.clicked.connect(lambda _checked=False, selected=source: self.diagnosisRequested.emit(selected, self.state.source(selected).run_id))
-        card.add_widget(diagnose)
+        action_row.addWidget(diagnose)
         self._diagnose_buttons[source] = diagnose
+        action_row.addStretch(1)
+        card.body.addLayout(action_row)
         self.source_grid.add_card(card)
         self._cards[source] = (card, status, details, button)
 

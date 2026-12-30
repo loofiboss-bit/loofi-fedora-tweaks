@@ -91,6 +91,7 @@ class _ActionCenterSubTab(ActionCenterHistoryMixin, DirectActionUiMixin, BaseTab
         self.scaffold = PageScaffold(
             self.tr("Changes"),
             self.tr("Review needs attention and recent changes, then follow each one through verification."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
         layout = self.scaffold.content_layout

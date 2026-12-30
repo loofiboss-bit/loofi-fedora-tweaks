@@ -21,7 +21,8 @@ from core.tasks.setup_configurations import (
 from core.tasks.tweak_profiles import TweakProfile
 from core.tasks.tweaks import TweakState
 from services.software.installed_applications import InstalledApplication, InstalledInventory
-from ui.components import Card, PrimaryButton, QuietButton
+from ui.components import Card, PageScaffold, PrimaryButton, QuietButton
+from ui.components.layout import AdaptiveGrid
 
 
 def setup_setting_status(status: str) -> str:
@@ -49,10 +50,18 @@ class SetupConfigurationsPage(QWidget):
         self.owns_scroll = True
         self.setObjectName("setupConfigurationsPage")
         self.setAccessibleName(self.tr("Blueprint"))
-        root = QVBoxLayout(self)
-        root.setContentsMargins(24, 12, 24, 16)
-        root.setSpacing(12)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        self.scaffold = PageScaffold(
+            self.tr("Blueprint"),
+            self.tr("Keep a portable copy of your apps and settings. Compare it with this computer before applying changes."),
+            fluid=True,
+        )
+        outer.addWidget(self.scaffold)
+        root = self.scaffold.content_layout
         top = QHBoxLayout()
+        top.setSpacing(8)
         self.back_button = QuietButton(self.tr("Overview"))
         self.back_button.setAccessibleName(self.tr("Return to Overview"))
         self.back_button.setToolTip(self.tr("Return to Overview"))
@@ -149,14 +158,17 @@ class SetupConfigurationsPage(QWidget):
 
         self.introduction = Card(self.tr("Create your first Blueprint"),
                                  self.tr("Read this computer to choose the apps and settings to keep, or import a portable JSON file."))
+        intro_grid = AdaptiveGrid(min_column_width=240, column_breakpoints=((0, 1), (720, 3)))
+        intro_grid.setObjectName("blueprintIntroGrid")
         for heading, text in (
             (self.tr("Save"), self.tr("Choose what belongs in your configuration. Your files and passwords stay private.")),
             (self.tr("Adapt"), self.tr("Save a variant for another computer while keeping the original.")),
             (self.tr("Review"), self.tr("Compare changes and approve each system operation before it runs.")),
         ):
-            line = QLabel(heading + "  ·  " + text)
-            line.setWordWrap(True)
-            self.introduction.add_widget(line)
+            step_card = Card(heading, text, parent=self.introduction)
+            step_card.setProperty("surfaceRole", "workflow")
+            intro_grid.add_card(step_card)
+        self.introduction.add_widget(intro_grid)
         root.addWidget(self.introduction)
         self.tabs = QTabWidget()
         root.addWidget(self.tabs, 1)

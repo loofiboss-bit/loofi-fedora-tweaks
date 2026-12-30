@@ -67,6 +67,7 @@ class _WatchtowerSubTab(QWidget):
         self.scaffold = PageScaffold(
             self.tr("Troubleshooting"),
             self.tr("Diagnose system issues and inspect supporting evidence."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
         layout = self.scaffold.content_layout
@@ -431,6 +432,7 @@ class _BootSubTab(QWidget):
         self.scaffold = PageScaffold(
             self.tr("Boot Diagnostics"),
             self.tr("Inspect boot-time state and review supported security handoffs."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
         layout = self.scaffold.content_layout

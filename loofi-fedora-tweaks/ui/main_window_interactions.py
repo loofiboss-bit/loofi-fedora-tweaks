@@ -389,7 +389,7 @@ class MainWindowInteractionMixin:
             self._sidebar_collapsed = True
 
     def _set_section_navigation_compact(self: typing.Any, compact: bool) -> None:
-        """Move section navigation above content at the minimum layout."""
+        """Toggle the top section bar between horizontal strip and narrow selector."""
         compact = bool(compact)
         if compact == getattr(self, "_section_navigation_compact", None):
             set_compact = getattr(self.destination_host, "set_compact", None)
@@ -398,16 +398,10 @@ class MainWindowInteractionMixin:
             return
         self._shell_body_layout.removeWidget(self.destination_host)
         self._shell_body_layout.removeWidget(self.content_area)
-        if compact:
-            self._shell_body_layout.addWidget(self.destination_host, 0, 0, 1, 2)
-            self._shell_body_layout.addWidget(self.content_area, 1, 0, 1, 2)
-            self._shell_body_layout.setColumnStretch(0, 1)
-            self._shell_body_layout.setColumnStretch(1, 0)
-        else:
-            self._shell_body_layout.addWidget(self.destination_host, 0, 0)
-            self._shell_body_layout.addWidget(self.content_area, 0, 1)
-            self._shell_body_layout.setColumnStretch(0, 0)
-            self._shell_body_layout.setColumnStretch(1, 1)
+        self._shell_body_layout.addWidget(self.destination_host, 0, 0)
+        self._shell_body_layout.addWidget(self.content_area, 1, 0)
+        self._shell_body_layout.setColumnStretch(0, 1)
+        self._shell_body_layout.setRowStretch(1, 1)
         set_compact = getattr(self.destination_host, "set_compact", None)
         if callable(set_compact):
             set_compact(compact)

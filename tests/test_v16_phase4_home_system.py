@@ -52,7 +52,7 @@ class TestPhase4SystemInformation(unittest.TestCase):
         self.assertEqual(tab.fact_grid._columns, 2)
         tab.fact_grid._reflow(1080)
         self.assertEqual(tab.fact_grid._columns, 3)
-        self.assertEqual(tab.scaffold.content.maximumWidth(), 1120)
+        self.assertTrue(tab.scaffold.content._fluid)
 
     @patch("ui.system_info_tab.QTimer.singleShot")
     def test_activation_schedules_existing_probes_only_once(self, single_shot):

@@ -8,7 +8,7 @@ from core.tasks.tweaks import BY_ID, TweakState, default_for, visible_tweaks
 from core.tweak_commands import values_equal
 from PyQt6.QtCore import QEvent, QTimer, Qt, pyqtSignal
 from PyQt6.QtGui import QAction
-from PyQt6.QtWidgets import QButtonGroup, QComboBox, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget, QWidgetAction
+from PyQt6.QtWidgets import QButtonGroup, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QStackedWidget, QToolButton, QVBoxLayout, QWidget, QWidgetAction
 
 from ui.components import Card, PageScaffold
 from ui.components.settings import SettingRow
@@ -76,9 +76,12 @@ class TweaksPage(QWidget, PluginInterface):
         self.setAccessibleName(self.tr("Fedora tweaks"))
         root = QVBoxLayout(self)
         root.setContentsMargins(0, 0, 0, 0)
-        subview_row = QHBoxLayout()
-        subview_row.setContentsMargins(24, 8, 24, 4)
-        subview_row.setSpacing(8)
+        root.setSpacing(0)
+        subview_bar = QFrame(self)
+        subview_bar.setObjectName("tweaksSubviewBar")
+        subview_row = QHBoxLayout(subview_bar)
+        subview_row.setContentsMargins(24, 0, 24, 0)
+        subview_row.setSpacing(4)
         self._subview_group = QButtonGroup(self)
         self._subview_group.setExclusive(True)
         self._subview_buttons: dict[str, QPushButton] = {}
@@ -92,10 +95,11 @@ class TweaksPage(QWidget, PluginInterface):
             button.clicked.connect(lambda _checked=False, selected=key: self.set_subview(selected))
             subview_row.addWidget(button)
         subview_row.addStretch()
-        root.addLayout(subview_row)
+        root.addWidget(subview_bar)
         self.scaffold = PageScaffold(
             self.tr("Tweaks"),
             self.tr("Change one supported setting at a time and see its verified value."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
         self._active_subview = "settings"
@@ -132,7 +136,6 @@ class TweaksPage(QWidget, PluginInterface):
         self.continue_snapshot_button.setAccessibleName(self.tr("Check settings whose current values are still unknown"))
         self.continue_snapshot_button.clicked.connect(self.continueSnapshotRequested.emit)
         self.continue_snapshot_button.hide()
-        search_row.addWidget(self.continue_snapshot_button, 1, 0, 1, 2)
 
         self.cancel_snapshot_button = QPushButton(self.tr("Cancel check"))
         self.cancel_snapshot_button.setObjectName("tweaksCancelCheck")
@@ -144,6 +147,9 @@ class TweaksPage(QWidget, PluginInterface):
 
         intro.add_widget(self._wrap(search_row))
         filters = QGridLayout()
+        filters.setContentsMargins(0, 2, 0, 2)
+        filters.setHorizontalSpacing(6)
+        filters.setVerticalSpacing(6)
         self._filter_layout = filters
         self.category_filter = QComboBox()
         self.category_filter.setAccessibleName(self.tr("Setting category"))
@@ -173,19 +179,24 @@ class TweaksPage(QWidget, PluginInterface):
         filters.setColumnStretch(5, 1)
         intro.add_widget(self._wrap(filters))
 
-        status_row = QVBoxLayout()
-        status_row.setContentsMargins(0, 0, 0, 0)
-        status_row.setSpacing(8)
+        status_row = QHBoxLayout()
+        status_row.setContentsMargins(0, 2, 0, 0)
+        status_row.setSpacing(12)
+        status_copy = QVBoxLayout()
+        status_copy.setContentsMargins(0, 0, 0, 0)
+        status_copy.setSpacing(2)
         self.results_label = QLabel()
         self.results_label.setObjectName("tweaksResults")
         self.results_label.setWordWrap(True)
-        status_row.addWidget(self.results_label, 1)
+        status_copy.addWidget(self.results_label)
 
         self.status_label = QLabel(self.tr("Reading current settings…"))
         self.status_label.setObjectName("tweaksStatus")
         self.status_label.setWordWrap(True)
         self.status_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        status_row.addWidget(self.status_label)
+        status_copy.addWidget(self.status_label)
+        status_row.addLayout(status_copy, 1)
+        status_row.addWidget(self.continue_snapshot_button, 0, Qt.AlignmentFlag.AlignVCenter)
         intro.add_widget(self._wrap(status_row))
 
         self.empty_state = Card(self.tr("No settings found"), self.tr("Try another search or clear your filters."))
@@ -319,9 +330,11 @@ class TweaksPage(QWidget, PluginInterface):
             self.status_label.setText(self.tr("Tweak controls are unavailable until a supported Fedora desktop is detected."))
         if getattr(getattr(profile, "desktop", None), "value", "") == "kde":
             from core.catalog_models import NativeHandoffId
+            from ui.components.layout import AdaptiveGrid
             from ui.native_handoff_card import ManagedNativeHandoffCard
 
             self._native_group = Card(self.tr("More KDE settings"), self.tr("Open the native settings for desktop features managed by KDE."))
+            native_grid = AdaptiveGrid(min_column_width=320, column_breakpoints=((0, 1), (720, 2)))
             for key, handoff, title, description, button_label in (
                 ("autostart", NativeHandoffId.AUTOSTART_SETTINGS, "Autostart applications", "Manage applications started when you log in.", "Open autostart settings"),
                 ("icons", NativeHandoffId.ICON_SETTINGS, "Icon theme", "Choose an installed icon theme in KDE System Settings.", "Open icon settings"),
@@ -329,7 +342,8 @@ class TweaksPage(QWidget, PluginInterface):
                 card = ManagedNativeHandoffCard(handoff, title=self.tr(title), description=self.tr(description), button_text=self.tr(button_label), parent=self)
                 card.stopped.connect(self._notify_native_stopped)
                 self.native_cards[key] = card
-                self._native_group.add_widget(card)
+                native_grid.add_card(card)
+            self._native_group.add_widget(native_grid)
             self.scaffold.add_widget(self._native_group)
             self._settings_view_widgets.append(self._native_group)
         from ui.tweak_profile_views import ProfileLibraryView

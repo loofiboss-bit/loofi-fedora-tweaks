@@ -58,6 +58,7 @@ class HardwareTab(QWidget, PluginInterface):
         self.scaffold = PageScaffold(
             self.tr("Hardware status"),
             self.tr("Inspect devices and send supported requests to Action Center for review."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
         layout = self.scaffold.content_layout

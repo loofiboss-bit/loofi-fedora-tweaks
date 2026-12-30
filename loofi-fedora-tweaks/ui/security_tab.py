@@ -44,6 +44,7 @@ from services.security import USBGuardManager
 
 from ui.base_tab import BaseTab
 from ui.components import DetailsDisclosure, PageScaffold
+from ui.components.layout import AdaptiveGrid
 from ui.design import semantic_qcolor
 
 
@@ -108,14 +109,17 @@ class SecurityTab(QWidget, PluginInterface):
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
 
+        overview_grid = AdaptiveGrid(min_column_width=340, column_breakpoints=((0, 1), (760, 2)))
+        overview_grid.add_card(self._create_score_section())
+        overview_grid.add_card(self._create_security_updates_section())
+
         self.pages = QStackedWidget()
         self.pages.setObjectName("securityRouteStack")
         self.pages.addWidget(
             self._route_page(
                 self.tr("Security Overview"),
                 self.tr("Review the current security posture before opening a focused control."),
-                self._create_score_section(),
-                self._create_security_updates_section(),
+                overview_grid,
             )
         )
         self.pages.addWidget(
@@ -156,7 +160,7 @@ class SecurityTab(QWidget, PluginInterface):
         *sections: QWidget,
     ) -> QScrollArea:
         """Create one bounded, scrollable security route page."""
-        scaffold = PageScaffold(accessible_name, description)
+        scaffold = PageScaffold(accessible_name, description, fluid=True)
         for section in sections:
             scaffold.add_widget(section)
         scaffold.content_layout.addStretch()
@@ -209,9 +213,14 @@ class SecurityTab(QWidget, PluginInterface):
         self.score_checked = QLabel()
         self.score_checked.setObjectName("cardDescription")
         layout.addWidget(self.score_checked)
+        refresh_row = QHBoxLayout()
+        refresh_row.setContentsMargins(0, 4, 0, 0)
         refresh_btn = QPushButton(self.tr("Refresh assessment"))
         refresh_btn.clicked.connect(self._refresh_score)
-        layout.addWidget(refresh_btn)
+        refresh_row.addWidget(refresh_btn)
+        refresh_row.addStretch(1)
+        layout.addStretch(1)
+        layout.addLayout(refresh_row)
         self._update_score_display(PortAuditor.get_security_score())
         return group
 
@@ -309,10 +318,13 @@ class SecurityTab(QWidget, PluginInterface):
         layout.addWidget(self.usb_status)
 
         if not installed:
+            install_row = QHBoxLayout()
             install_btn = QPushButton(self.tr("Install USB Guard"))
             install_btn.setAccessibleName(self.tr("Install USB Guard"))
             install_btn.clicked.connect(self._install_usbguard)
-            layout.addWidget(install_btn)
+            install_row.addWidget(install_btn)
+            install_row.addStretch(1)
+            layout.addLayout(install_row)
 
             info = QLabel(self.tr("USB Guard blocks unauthorized USB devices to prevent BadUSB attacks."))
             info.setWordWrap(True)
@@ -373,10 +385,13 @@ class SecurityTab(QWidget, PluginInterface):
         layout.addLayout(status_layout)
 
         if not firejail_ok:
+            install_row = QHBoxLayout()
             install_btn = QPushButton(self.tr("Install Firejail"))
             install_btn.setAccessibleName(self.tr("Install Firejail"))
             install_btn.clicked.connect(self._install_firejail)
-            layout.addWidget(install_btn)
+            install_row.addWidget(install_btn)
+            install_row.addStretch(1)
+            layout.addLayout(install_row)
         else:
             # Available profiles
             layout.addWidget(QLabel(self.tr("Quick Launch (Sandboxed):")))
@@ -599,6 +614,7 @@ class SecurityTab(QWidget, PluginInterface):
         btn_fw_disable.setAccessibleName(self.tr("Disable Firewall"))
         btn_fw_disable.clicked.connect(self._disable_firewall)
         fw_layout.addWidget(btn_fw_disable)
+        fw_layout.addStretch(1)
 
         outer.addLayout(fw_layout)
 
@@ -645,6 +661,7 @@ class SecurityTab(QWidget, PluginInterface):
         group = QGroupBox(self.tr("Telemetry & Tracking"))
         tele_layout = QVBoxLayout(group)
 
+        tele_row = QHBoxLayout()
         btn_remove_tele = QPushButton(self.tr("Remove Fedora Telemetry Packages"))
         btn_remove_tele.setAccessibleName(self.tr("Remove Fedora Telemetry Packages"))
         btn_remove_tele.clicked.connect(
@@ -654,7 +671,9 @@ class SecurityTab(QWidget, PluginInterface):
                 self.tr("Telemetry package removal requires an audited package plan."),
             )
         )
-        tele_layout.addWidget(btn_remove_tele)
+        tele_row.addWidget(btn_remove_tele)
+        tele_row.addStretch(1)
+        tele_layout.addLayout(tele_row)
 
         return group
 
@@ -664,11 +683,18 @@ class SecurityTab(QWidget, PluginInterface):
         """Create security updates check section (absorbed from PrivacyTab)."""
         group = QGroupBox(self.tr("Security Checks"))
         sec_layout = QVBoxLayout(group)
-
+        desc = QLabel(self.tr("Inspect available security advisories and package updates for this Fedora installation."))
+        desc.setWordWrap(True)
+        desc.setProperty("supportingText", True)
+        sec_layout.addWidget(desc)
+        sec_layout.addStretch(1)
+        btn_row = QHBoxLayout()
         btn_check_updates = QPushButton(self.tr("Check for Security Updates"))
         btn_check_updates.setAccessibleName(self.tr("Check for Security Updates"))
         btn_check_updates.clicked.connect(self._check_security_updates)
-        sec_layout.addWidget(btn_check_updates)
+        btn_row.addWidget(btn_check_updates)
+        btn_row.addStretch(1)
+        sec_layout.addLayout(btn_row)
 
         return group
 

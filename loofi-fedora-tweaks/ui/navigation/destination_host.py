@@ -89,7 +89,7 @@ class DestinationHost(QFrame):
         self.setObjectName("destinationHost")
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 8, 16, 8)
+        layout.setContentsMargins(24, 0, 24, 4)
         layout.setSpacing(6)
 
         self.navigator = SectionNavigator(self)

@@ -165,6 +165,14 @@ class TweakControl(QWidget):
             self._editor.setAccessibleName(self.accessibleName())
             self.setFocusProxy(self._editor)
         self._sync_editor()
+        self._reflow_buttons()
+
+    def _reflow_buttons(self) -> None:
+        if not self._buttons:
+            self._layout.setDirection(QBoxLayout.Direction.LeftToRight)
+            return
+        required = sum(max(button.sizeHint().width(), button.minimumSizeHint().width()) for button in self._buttons) + max(0, len(self._buttons) - 1) * self._layout.spacing()
+        self._layout.setDirection(QBoxLayout.Direction.TopToBottom if self.width() > 0 and required > self.width() else QBoxLayout.Direction.LeftToRight)
 
     def _sync_editor(self) -> None:
         if isinstance(self._editor, QCheckBox):
@@ -182,5 +190,4 @@ class TweakControl(QWidget):
 
     def resizeEvent(self, event: Any) -> None:
         super().resizeEvent(event)
-        required = sum(button.minimumSizeHint().width() for button in self._buttons) + max(0, len(self._buttons) - 1) * self._layout.spacing()
-        self._layout.setDirection(QBoxLayout.Direction.TopToBottom if self._buttons and required > self.width() else QBoxLayout.Direction.LeftToRight)
+        self._reflow_buttons()

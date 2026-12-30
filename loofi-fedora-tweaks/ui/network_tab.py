@@ -499,7 +499,7 @@ class NetworkTab(BaseTab):
             QScrollArea,
         )
 
-        page = PageScaffold(accessible_name, description)
+        page = PageScaffold(accessible_name, description, fluid=True)
         page.add_layout(layout)
         scroll = QScrollArea()
         scroll.setWidget(page)

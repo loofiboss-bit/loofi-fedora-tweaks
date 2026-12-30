@@ -52,11 +52,11 @@ class LayoutMetrics:
             spacing_small=max(8, ((int(line_height * 0.45) + 3) // 4) * 4),
             spacing_medium=max(12, ((int(line_height * 0.75) + 3) // 4) * 4),
             spacing_large=max(20, ((int(line_height * 1.3) + 3) // 4) * 4),
-            page_margin=max(24, int(line_height * 1.8)),
-            sidebar_width=min(272, max(248, int(line_height * 17))),
-            sidebar_collapsed_width=min(72, max(64, int(line_height * 4))),
-            header_height=max(68, int(line_height * 4.8)),
-            status_height=max(28, int(line_height * 2.1)),
+            page_margin=max(20, int(line_height * 1.5)),
+            sidebar_width=min(248, max(224, int(line_height * 15))),
+            sidebar_collapsed_width=min(68, max(60, int(line_height * 3.8))),
+            header_height=max(60, int(line_height * 4.0)),
+            status_height=max(28, int(line_height * 2.0)),
         )
 
 
@@ -67,7 +67,7 @@ class PageHeader(QFrame):
         super().__init__(parent)
         self.setObjectName("pageHeader")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(24, 16, 24, 16)
+        layout.setContentsMargins(24, 14, 24, 10)
         layout.setSpacing(4)
 
         top_row = QGridLayout()
@@ -236,19 +236,21 @@ class CurrentPageStack(QWidget):
 
 
 class ContentColumn(QWidget):
-    """Centered bounded content area that never owns domain behavior."""
+    """Bounded or fluid content area aligned with the shell page header."""
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, *, fluid: bool = False) -> None:
         super().__init__(parent)
         tokens = DesignTokens()
         self.setObjectName("contentColumn")
-        self.setMaximumWidth(tokens.content_max_width)
+        self._fluid = bool(fluid)
+        if not self._fluid:
+            self.setMaximumWidth(tokens.content_max_width)
         # Responsive pages must be allowed to shrink below their current
         # multi-column size hint so child grids can reflow before the shared
         # vertical scroll area calculates its range.
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
         self.body = QVBoxLayout(self)
-        self.body.setContentsMargins(tokens.space_4, tokens.space_3, tokens.space_4, tokens.space_4)
+        self.body.setContentsMargins(tokens.space_6, tokens.space_3, tokens.space_6, tokens.space_6)
         self.body.setSpacing(tokens.space_3)
         self.setAccessibleName(self.tr("Page content"))
 
@@ -307,6 +309,8 @@ class PageScaffold(QWidget):
         accessible_name: str = "",
         description: str = "",
         parent: QWidget | None = None,
+        *,
+        fluid: bool = False,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("pageScaffold")
@@ -316,12 +320,13 @@ class PageScaffold(QWidget):
         outer.setSpacing(0)
         content_row = QHBoxLayout()
         content_row.setContentsMargins(0, 0, 0, 0)
-        content_row.addStretch()
-        self.content = ContentColumn(self)
+        content_row.setSpacing(0)
+        self.content = ContentColumn(self, fluid=fluid)
         self.content_column = self.content
         self.content_layout = self.content.body
         content_row.addWidget(self.content, 1)
-        content_row.addStretch()
+        if not fluid:
+            content_row.addStretch()
         outer.addLayout(content_row, 1)
         self.setAccessibleName(accessible_name or self.tr("Page content"))
         self.setAccessibleDescription(description)

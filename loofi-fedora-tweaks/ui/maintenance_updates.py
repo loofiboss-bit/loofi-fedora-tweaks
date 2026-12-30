@@ -89,6 +89,7 @@ class _UpdatesSubTab(BaseTab):
         self.scaffold = PageScaffold(
             self.tr("Updates"),
             self.tr("Update system packages, Flatpaks, and firmware with clear status and automatic verification."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
         layout = self.scaffold.content_layout
@@ -737,6 +738,7 @@ class _CleanupSubTab(BaseTab):
         self.scaffold = PageScaffold(
             self.tr("Cleanup"),
             self.tr("Analyze reclaimable data separately from confirmed maintenance actions."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
         layout = self.scaffold.content_layout
@@ -957,6 +959,7 @@ class _OverlaysSubTab(QWidget):
         self.scaffold = PageScaffold(
             self.tr("Atomic Overlays"),
             self.tr("Review layered packages and pending deployments on Atomic Fedora."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
         layout = self.scaffold.content_layout

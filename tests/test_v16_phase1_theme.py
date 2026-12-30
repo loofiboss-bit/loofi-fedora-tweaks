@@ -43,7 +43,7 @@ class TestDesignTokens(unittest.TestCase):
         self.assertEqual(tokens.navigation_row_min_height, 44)
         self.assertEqual(tokens.control_min_height, 36)
         self.assertEqual(tokens.radius_card, 10)
-        self.assertEqual(tokens.content_max_width, 1120)
+        self.assertEqual(tokens.content_max_width, 1320)
         self.assertGreaterEqual(tokens.readable_line_length, 65)
         self.assertLessEqual(tokens.readable_line_length, 90)
 
@@ -101,10 +101,10 @@ class TestSemanticPalettes(unittest.TestCase):
 
         palette = ThemeManager.system_palette(qt_palette)
 
-        self.assertEqual(palette.window, "#f4f6fb")
+        self.assertEqual(palette.window, "#f3f5fa")
         self.assertEqual(palette.surface, "#ffffff")
-        self.assertEqual(palette.surface_raised, "#e9edf7")
-        self.assertEqual(palette.accent, "#5b4fd6")
+        self.assertEqual(palette.surface_raised, "#ebeef7")
+        self.assertEqual(palette.accent, "#5547d6")
         self.assertEqual(palette.contrast_failures(), {})
 
     def test_system_dark_ignores_desktop_accent_and_explicit_light_wins(self) -> None:

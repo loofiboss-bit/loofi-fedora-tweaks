@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PyQt6.QtCore import QEvent, QRect, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QSize, Qt, pyqtSignal
 from PyQt6.QtWidgets import (
     QButtonGroup,
     QComboBox,
@@ -13,9 +13,11 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListView,
     QListWidget,
     QListWidgetItem,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -123,9 +125,15 @@ class SectionNavigator(QFrame):
         self.rail = QListWidget(self)
         self.rail.setObjectName("sectionRail")
         self.rail.setAccessibleName(self.tr("Sections"))
-        self.rail.setWordWrap(True)
+        self.rail.setFlow(QListView.Flow.LeftToRight)
+        self.rail.setWrapping(False)
+        self.rail.setResizeMode(QListView.ResizeMode.Adjust)
+        self.rail.setWordWrap(False)
         self.rail.setTextElideMode(Qt.TextElideMode.ElideNone)
+        self.rail.setSpacing(4)
+        self.rail.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.rail.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.rail.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.rail.currentRowChanged.connect(self._on_rail_changed)
         layout.addWidget(self.rail)
 
@@ -404,25 +412,26 @@ class SectionNavigator(QFrame):
         super().changeEvent(event)
 
     def _minimum_row_size(self, text: str) -> QSize:
-        bounds = self.rail.fontMetrics().boundingRect(
-            QRect(0, 0, 180, 1000),
-            Qt.TextFlag.TextWordWrap,
-            text,
-        )
-        return QSize(208, max(44, bounds.height() + 16))
+        metrics = self.rail.fontMetrics()
+        width = metrics.horizontalAdvance(text) + 56
+        height = max(44, metrics.height() + 16)
+        return QSize(max(112, width), height)
 
     def _refresh_row_sizes(self) -> None:
+        max_height = max(44, self.rail.fontMetrics().height() + 16)
         for row, section_index in self._rail_section_indexes.items():
             item = self.rail.item(row)
             if item is not None:
-                item.setSizeHint(
-                    self._minimum_row_size(self._sections[section_index].label)
-                )
+                size = self._minimum_row_size(self._sections[section_index].label)
+                item.setSizeHint(size)
+                max_height = max(max_height, size.height())
+        self.rail.setFixedHeight(max_height + 8)
 
     def _apply_mode(self, compact: bool) -> None:
         self._compact = compact
-        self.setMinimumWidth(0 if compact else 208)
-        self.setMaximumWidth(16777215 if compact else 224)
+        self.setMinimumWidth(0)
+        self.setMaximumWidth(16777215)
+        self._refresh_row_sizes()
         show_sections = not (
             self._filtering_enabled and self._overview_active
         ) and bool(self._visible_section_indexes)

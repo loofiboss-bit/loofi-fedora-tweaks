@@ -38,13 +38,14 @@ class SystemInfoTab(QWidget, PluginInterface):
         self.scaffold = PageScaffold(
             self.tr("System Information"),
             self.tr("Operating system, hardware, and current-state details."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
 
         self.fact_grid = AdaptiveGrid(
-            min_column_width=max(300, self.fontMetrics().height() * 18),
-            column_breakpoints=((0, 1), (max(760, self.fontMetrics().height() * 45), 2),
-                                (max(1040, self.fontMetrics().height() * 60), 3)),
+            min_column_width=max(260, self.fontMetrics().height() * 16),
+            column_breakpoints=((0, 1), (max(760, self.fontMetrics().height() * 44), 2),
+                                (max(980, self.fontMetrics().height() * 54), 3)),
         )
         self.fact_grid.setObjectName("systemInfoFactGrid")
         self.labels: dict[str, QLabel] = {}
@@ -81,6 +82,7 @@ class SystemInfoTab(QWidget, PluginInterface):
         )
         self.info_feedback.setObjectName("systemInfoFeedback")
         self.scaffold.add_widget(self.info_feedback)
+        self.scaffold.content_layout.addStretch(1)
 
         self.export_format_label = QLabel(self.tr("Format"), self)
         self.export_format_label.setAccessibleName(self.tr("Export format label"))
@@ -114,13 +116,13 @@ class SystemInfoTab(QWidget, PluginInterface):
         self.fact_grid.add_card(card)
 
     def page_header_actions(self, route) -> tuple[object, ...]:
-        """Expose only the existing format/export controls to the shell header."""
+        """Expose only the existing format/export controls together in the shell header."""
         if str(getattr(route, "id", "")) != "system_info":
             return ()
         return (
             self.export_format_label,
             self.export_format,
-            (self.export_button, True),
+            self.export_button,
         )
 
     def on_activate(self) -> None:
