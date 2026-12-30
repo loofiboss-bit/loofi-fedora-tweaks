@@ -24,6 +24,7 @@ from utils.storage import StorageManager
 
 from ui.base_tab import BaseTab
 from ui.components import DetailsDisclosure, PageScaffold
+from ui.components.layout import AdaptiveGrid
 from ui.design import semantic_color
 from ui.operation_worker import OperationControllerQtAdapter
 
@@ -55,6 +56,7 @@ class StorageTab(BaseTab):
         self.scaffold = PageScaffold(
             self.tr("Storage"),
             self.tr("Disk use, mount points, storage health, and filesystem actions."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
         layout = self.scaffold.content_layout
@@ -87,6 +89,7 @@ class StorageTab(BaseTab):
         dl_layout.addWidget(self.disk_table)
 
         disk_btn_layout = QHBoxLayout()
+        disk_btn_layout.setSpacing(8)
         btn_smart = QPushButton(self.tr("SMART Health"))
         btn_smart.setAccessibleName(self.tr("Check SMART health"))
         btn_smart.clicked.connect(self._check_smart)
@@ -96,6 +99,7 @@ class StorageTab(BaseTab):
         self.btn_refresh_disks.setAccessibleName(self.tr("Refresh disks"))
         self.btn_refresh_disks.clicked.connect(self._request_async_refresh)
         disk_btn_layout.addWidget(self.btn_refresh_disks)
+        disk_btn_layout.addStretch(1)
         dl_layout.addLayout(disk_btn_layout)
 
         layout.addWidget(disk_group)
@@ -129,9 +133,11 @@ class StorageTab(BaseTab):
 
         layout.addWidget(mount_group)
 
-        # ==================== Actions ====================
+        # ==================== Actions & SMART Details ====================
+        lower_grid = AdaptiveGrid(min_column_width=340, column_breakpoints=((0, 1), (780, 2)))
         action_group = QGroupBox(self.tr("Actions"))
         al_layout = QHBoxLayout()
+        al_layout.setSpacing(8)
         action_group.setLayout(al_layout)
 
         btn_trim = QPushButton(self.tr("Review SSD Trim"))
@@ -143,8 +149,9 @@ class StorageTab(BaseTab):
         btn_fsck.setAccessibleName(self.tr("Check filesystem"))
         btn_fsck.clicked.connect(self._check_filesystem)
         al_layout.addWidget(btn_fsck)
+        al_layout.addStretch(1)
 
-        layout.addWidget(action_group)
+        lower_grid.add_card(action_group)
 
         # ==================== SMART Details ====================
         smart_group = QGroupBox(self.tr("SMART Health Details"))
@@ -177,7 +184,8 @@ class StorageTab(BaseTab):
         sl_layout.addWidget(QLabel(self.tr("Reallocated Sectors:")), 2, 2)
         sl_layout.addWidget(self.lbl_smart_realloc, 2, 3)
 
-        layout.addWidget(smart_group)
+        lower_grid.add_card(smart_group)
+        layout.addWidget(lower_grid)
 
         # Output area from BaseTab inside collapsible disclosure
         self.output_disclosure = DetailsDisclosure(summary=self.tr("Show command output"))

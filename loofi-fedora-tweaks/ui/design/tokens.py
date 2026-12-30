@@ -32,14 +32,14 @@ class DesignTokens:
     space_4: int = 16
     space_6: int = 24
     space_8: int = 32
-    radius_control: int = 6
+    radius_control: int = 7
     radius_card: int = 10
     radius_dialog: int = 12
     border_width: int = 1
     focus_width: int = 2
     control_min_height: int = 36
     navigation_row_min_height: int = 44
-    content_max_width: int = 1120
+    content_max_width: int = 1320
     readable_line_length: int = 78
     typography: TypographyRoles = field(default_factory=TypographyRoles)
 

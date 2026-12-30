@@ -10,6 +10,7 @@ from PyQt6.QtCore import Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -120,6 +121,7 @@ class TroubleshootWidget(CompanionHealthMixin, HealthSymptomCardsMixin, Troubles
         self.scaffold = PageScaffold(
             self.tr("Health"),
             self.tr("Choose a symptom, review findings, and follow one next step."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
 
@@ -134,10 +136,14 @@ class TroubleshootWidget(CompanionHealthMixin, HealthSymptomCardsMixin, Troubles
         self.safety_notice.setObjectName("troubleshootSafety")
         self.scaffold.add_widget(self.safety_notice)
         self._build_device_settings()
-        view_row = QHBoxLayout()
+        view_bar = QFrame(self)
+        view_bar.setObjectName("healthViewBar")
+        view_row = QHBoxLayout(view_bar)
+        view_row.setContentsMargins(0, 0, 0, 0)
+        view_row.setSpacing(8)
         self.view_label = QLabel(self.tr("View"))
         self.view_label.setAccessibleName(self.tr("Troubleshoot view"))
-        view_row.addWidget(self.view_label)
+        self.view_label.hide()
         self.view_switcher = LocalViewSwitcher()
         self.view_switcher.setObjectName("troubleshootViewSwitcher")
         self.view_switcher.set_views(
@@ -156,7 +162,7 @@ class TroubleshootWidget(CompanionHealthMixin, HealthSymptomCardsMixin, Troubles
         )
         self.view_switcher.viewActivated.connect(self._select_view)
         view_row.addWidget(self.view_switcher, 1)
-        self.scaffold.add_layout(view_row)
+        self.scaffold.add_widget(view_bar)
 
         self.stack = CurrentPageStack()
         self.stack.setObjectName("troubleshootViewStack")
@@ -229,10 +235,15 @@ class TroubleshootWidget(CompanionHealthMixin, HealthSymptomCardsMixin, Troubles
         self.profile_limitation.setObjectName("troubleshootProfileLimitation")
         self.profile_limitation.hide()
         choose.add_widget(self.profile_limitation)
+        start_row = QHBoxLayout()
+        start_row.setContentsMargins(0, 4, 0, 0)
+        start_row.setSpacing(8)
         self.start_button = PrimaryButton(self.tr("Check this problem"), description=self.tr("Run a read-only check for the selected symptom."))
         self.start_button.setObjectName("troubleshootStart")
         self.start_button.clicked.connect(self.start_session)
-        choose.add_widget(self.start_button)
+        start_row.addWidget(self.start_button)
+        start_row.addStretch(1)
+        choose.body.addLayout(start_row)
         layout.addWidget(choose)
 
         checks = Card(

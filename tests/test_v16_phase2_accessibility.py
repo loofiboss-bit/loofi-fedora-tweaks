@@ -119,7 +119,7 @@ class TestComponentGalleryMatrix(unittest.TestCase):
 
                     self.assertEqual(gallery.navigator.rail.horizontalScrollBarPolicy(), Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
                     self.assertGreaterEqual(gallery.navigator.rail.sizeHintForRow(0), 44)
-                    self.assertEqual(gallery.scaffold.content.maximumWidth(), 1120)
+                    self.assertEqual(gallery.scaffold.content.maximumWidth(), 1320)
                     self.assertEqual(gallery.findChildren(QTimer), [])
                     self.assertEqual(gallery.findChildren(QThread), [])
                     self.assertTrue(gallery.header.title.text())

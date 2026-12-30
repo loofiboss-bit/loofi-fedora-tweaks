@@ -16,14 +16,15 @@ not change geometry, navigation, selection, or pending operations.
 
 | Semantic role | Light | Dark |
 | --- | --- | --- |
-| Window | #F4F6FB | #141823 |
-| Surface | #FFFFFF | #1D2331 |
-| Raised surface | #E9EDF7 | #283145 |
-| Text | #182034 | #F2F5FC |
-| Supporting text | #556178 | #B0BDD2 |
-| Accent | #5B4FD6 | #A59AFF |
-| Control border | #7B89A0 | #62728D |
-| Focus | #3F6AE0 | #83B9FF |
+| Window | #F3F5FA | #111520 |
+| Surface | #FFFFFF | #181E2C |
+| Raised surface | #EBEEF7 | #222A3D |
+| Text | #161D2F | #F2F5FC |
+| Supporting text | #505D75 | #A9B7CF |
+| Accent | #5547D6 | #A59AFF |
+| Surface outline | #DCE2EF | #2A3347 |
+| Control border | #74839B | #53627F |
+| Focus | #3B66DE | #83B9FF |
 
 Runtime colors are resolved exclusively through SemanticPalette in
 `ui.design`. Extend existing semantic roles rather than adding page-local
@@ -38,15 +39,22 @@ rebuilding the table or losing selection.
 Use the system font with page headings at 1.6 times the body size, section
 headings at 1.15, and supporting text at 0.95. Headings are upright. The named
 spacing scale is 4, 8, 12, 16, 24, 32 logical pixels. Minimum control height is
-36; navigation rows are at least 44. Content remains bounded to 1120 pixels.
-Reading text wraps; numerical values retain explicit units and provenance.
+36; navigation rows are at least 44. Standard reading content remains bounded
+to 1320 pixels, while data-dense catalog and table routes (`Apps`, `Activity`,
+`Blueprint`, `Storage`, `Network`) may opt into fluid full-width scaffolding
+(`fluid=True`) aligned to the 24-pixel page header axis. Reading text wraps;
+numerical values retain explicit units and provenance.
 
 The sidebar contains Overview, Tweaks, Apps, Updates, Health, Blueprint, Activity, and an
 explicit Tools disclosure. Tools contains System, Storage, Network, Security,
 and Logs. Settings stays at the bottom. Search belongs to the page header and
 Ctrl+K. Narrow windows use icon navigation with accessible names and tooltips.
-Tools sub-navigation projects existing catalog sections; it must never add a
-second registry or expose retired product surfaces.
+Secondary section navigation (`DestinationHost` / `SectionNavigator`) docks as
+a single horizontal strip directly beneath the page header (collapsing to a
+compact selector on narrow windows) rather than a second vertical sidebar,
+matching the unified horizontal sub-navigation used across Tweaks, Apps, Health,
+and Settings. Tools sub-navigation projects existing catalog sections; it must
+never add a second registry or expose retired product surfaces.
 
 ## Page families
 

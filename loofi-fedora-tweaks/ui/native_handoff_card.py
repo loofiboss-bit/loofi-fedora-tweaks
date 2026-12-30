@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QProcess, pyqtSignal
-from PyQt6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtCore import QProcess, Qt, pyqtSignal
+from PyQt6.QtWidgets import QBoxLayout, QFrame, QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from core.catalog_models import NativeHandoffId
 from core.platform.profile import PlatformProfile
@@ -27,21 +27,34 @@ class NativeHandoffCard(QFrame):
     ) -> None:
         super().__init__(parent)
         self.setObjectName("nativeHandoffCard")
+        self.setProperty("componentCard", True)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self._handoff_id = handoff_id
         self._service = service or NativeHandoffService()
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(8)
+        self._row = QBoxLayout(QBoxLayout.Direction.LeftToRight, self)
+        self._row.setContentsMargins(16, 10, 16, 10)
+        self._row.setSpacing(12)
+
+        copy = QVBoxLayout()
+        copy.setContentsMargins(0, 0, 0, 0)
+        copy.setSpacing(2)
 
         self.title_label = QLabel(title)
-        self.title_label.setObjectName("nativeHandoffTitle")
+        self.title_label.setObjectName("cardTitle")
+        self.title_label.setWordWrap(True)
         self.description_label = QLabel(description)
-        self.description_label.setObjectName("nativeHandoffDescription")
+        self.description_label.setObjectName("cardDescription")
         self.description_label.setWordWrap(True)
         self.status_label = QLabel(self.tr("Availability is checked when this view opens."))
         self.status_label.setObjectName("nativeHandoffStatus")
+        self.status_label.setProperty("supportingText", True)
         self.status_label.setWordWrap(True)
+
+        copy.addWidget(self.title_label)
+        copy.addWidget(self.description_label)
+        copy.addWidget(self.status_label)
+        self._row.addLayout(copy, 1)
 
         self.open_button = SecondaryButton(
             button_text,
@@ -50,13 +63,24 @@ class NativeHandoffCard(QFrame):
         self.open_button.setEnabled(False)
         self.open_button.clicked.connect(self._launch)
 
-        layout.addWidget(self.title_label)
-        layout.addWidget(self.description_label)
-        layout.addWidget(self.status_label)
-        layout.addWidget(self.open_button)
+        button_wrap = QWidget(self)
+        button_layout = QHBoxLayout(button_wrap)
+        button_layout.setContentsMargins(0, 0, 0, 0)
+        button_layout.setSpacing(0)
+        button_layout.addWidget(self.open_button)
+        button_layout.addStretch(1)
+        self._row.addWidget(button_wrap, 0, Qt.AlignmentFlag.AlignVCenter)
 
         self.setAccessibleName(title)
         self.setAccessibleDescription(description)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        needed = self.open_button.sizeHint().width() + 340
+        wide = self.width() >= max(520, needed)
+        self._row.setDirection(
+            QBoxLayout.Direction.LeftToRight if wide else QBoxLayout.Direction.TopToBottom
+        )
 
     @property
     def handoff_id(self) -> NativeHandoffId:

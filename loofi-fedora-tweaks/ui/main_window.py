@@ -308,8 +308,9 @@ class MainWindow(
         self.destination_host.routeRequested.connect(self.switch_to_route)
         self.content_area = QStackedWidget()
         self._shell_body_layout.addWidget(self.destination_host, 0, 0)
-        self._shell_body_layout.addWidget(self.content_area, 0, 1)
-        self._shell_body_layout.setColumnStretch(1, 1)
+        self._shell_body_layout.addWidget(self.content_area, 1, 0)
+        self._shell_body_layout.setColumnStretch(0, 1)
+        self._shell_body_layout.setRowStretch(1, 1)
         self._section_navigation_compact = False
         right_side.addWidget(shell_body, 1)
 

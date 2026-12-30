@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import (
     QBoxLayout,
     QFrame,
+    QHBoxLayout,
     QLabel,
     QSizePolicy,
     QVBoxLayout,
@@ -31,7 +33,7 @@ class SettingRow(QFrame):
         self.control = control
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 4, 0, 4)
+        layout.setContentsMargins(0, 2, 0, 2)
         layout.setSpacing(2)
 
         self.content_layout = QBoxLayout(QBoxLayout.Direction.LeftToRight)
@@ -58,11 +60,12 @@ class SettingRow(QFrame):
         self.content_layout.addWidget(self.text_panel, 3)
         self.control_panel = QWidget(self)
         self.control_panel.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred)
-        self.control_layout = QVBoxLayout(self.control_panel)
+        self.control_layout = QHBoxLayout(self.control_panel)
         self.control_layout.setContentsMargins(0, 0, 0, 0)
-        self.control_layout.setSpacing(2)
-        self.control_layout.addWidget(control)
-        self.content_layout.addWidget(self.control_panel, 2)
+        self.control_layout.setSpacing(6)
+        self.control_layout.setAlignment(Qt.AlignmentFlag.AlignVCenter)
+        self.control_layout.addWidget(control, 1)
+        self.content_layout.addWidget(self.control_panel, 2, Qt.AlignmentFlag.AlignVCenter)
         layout.addLayout(self.content_layout)
 
         self.feedback_label = QLabel(self)
@@ -115,8 +118,13 @@ class SettingRow(QFrame):
 
     def resizeEvent(self, event: Any) -> None:
         super().resizeEvent(event)
-        # Desktop screens place title/description on left and controls on right.
-        wide = self.width() >= max(500, self.fontMetrics().height() * 28)
+        # Desktop screens place title/description on left and controls on right,
+        # stacking gracefully before wide segmented controls can clip their text.
+        control_needed = self.control_panel.sizeHint().width()
+        min_wide = max(560, self.fontMetrics().height() * 30, control_needed + 260)
+        wide = self.width() >= min_wide
         self.content_layout.setDirection(QBoxLayout.Direction.LeftToRight if wide else QBoxLayout.Direction.TopToBottom)
-        self.control_panel.setMaximumWidth(int(self.width() * 0.48) if wide else 16777215)
+        self.control_panel.setMaximumWidth(
+            max(control_needed, int(self.width() * 0.54)) if wide else 16777215
+        )
         self.setProperty("compact", not wide)

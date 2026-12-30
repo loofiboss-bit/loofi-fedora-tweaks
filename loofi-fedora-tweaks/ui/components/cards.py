@@ -181,7 +181,7 @@ class DefinitionRow(QWidget):
         self.setObjectName("definitionRow")
         self._value = value
         row = QHBoxLayout(self)
-        row.setContentsMargins(0, 8, 0, 8)
+        row.setContentsMargins(0, 6, 0, 6)
         row.setSpacing(12)
 
         self.label = QLabel(label)
@@ -216,7 +216,7 @@ class DefinitionRow(QWidget):
         height = max(self.label.heightForWidth(max(1, self.label.width())),
                      self.value.heightForWidth(max(1, self.value.width())),
                      self.copy_button.sizeHint().height() if self.copy_button.isVisible() else 0)
-        self.setMinimumHeight(max(36, height) + 16)
+        self.setMinimumHeight(max(32, height) + 10)
 
     def set_value(self, value: str) -> None:
         self._value = value
@@ -236,6 +236,9 @@ class DefinitionList(Card):
     ) -> None:
         super().__init__(title, description, parent)
         self.setObjectName("definitionList")
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.body.setSpacing(2)
+        self.body.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.rows: list[DefinitionRow] = []
 
     def add_row(

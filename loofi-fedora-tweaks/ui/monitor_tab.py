@@ -390,6 +390,7 @@ class _PerformanceSubTab(QWidget, PerformanceSamplingMixin):
         self.scaffold = PageScaffold(
             self.tr("Performance"),
             self.tr("Current resource use and performance diagnostics."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
         layout = self.scaffold.content_layout
@@ -753,6 +754,7 @@ class _ProcessesSubTab(QWidget, ProcessSamplingMixin):
         self.scaffold = PageScaffold(
             self.tr("Processes"),
             self.tr("Inspect running processes and process resource use."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
         layout = self.scaffold.content_layout

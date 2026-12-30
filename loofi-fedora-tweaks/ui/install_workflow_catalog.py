@@ -3,8 +3,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QPushButton
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 from services.software.application_discovery import ApplicationDiscoveryCatalog, ApplicationDiscoveryService, DiscoverySnapshot
+from ui.components import DetailsDisclosure
 from ui.operation_worker import OperationControllerQtAdapter
 
 CATALOG_PACKAGES = frozenset({"appstream-data", "rpmfusion-free-appstream-data", "rpmfusion-nonfree-appstream-data"})
@@ -19,25 +20,37 @@ class ApplicationDiscoveryMixin:
         self._discovery_adapter.finished.connect(self._apply_discovery)
         self._discovery_adapter.failed.connect(self._discovery_failed)
         self._discovery_adapter.stopped.connect(self._discovery_stopped)
+
+        toggle_row = QHBoxLayout()
+        toggle_row.setContentsMargins(0, 0, 0, 0)
+        toggle_row.setSpacing(8)
         self.discovery_toggle = QCheckBox(self.tr("Include applications from local AppStream metadata"))
         self.discovery_toggle.setObjectName("applicationDiscoveryToggle")
         self.discovery_toggle.toggled.connect(self._toggle_discovery)
-        self.intro.add_widget(self.discovery_toggle)
-        controls = QHBoxLayout()
-        self.discovery_status = QLabel(self.tr("Recommended applications are shown. The local metadata index has not been checked."))
-        self.discovery_status.setWordWrap(True)
-        self.discovery_status.setObjectName("applicationDiscoveryStatus")
-        controls.addWidget(self.discovery_status, 1)
+        toggle_row.addWidget(self.discovery_toggle, 1)
         self.discovery_refresh = QPushButton(self.tr("Reload local metadata"))
         self.discovery_refresh.setToolTip(self.tr("Read locally cached AppStream and package metadata. No network download is started."))
         self.discovery_refresh.clicked.connect(self.refresh_application_metadata)
-        controls.addWidget(self.discovery_refresh)
+        toggle_row.addWidget(self.discovery_refresh)
         self.discovery_cancel = QPushButton(self.tr("Cancel"))
         self.discovery_cancel.clicked.connect(self._discovery_adapter.cancel)
         self.discovery_cancel.hide()
-        controls.addWidget(self.discovery_cancel)
-        self.intro.body.addLayout(controls)
+        toggle_row.addWidget(self.discovery_cancel)
+        self.intro.body.addLayout(toggle_row)
+
+        self.discovery_disclosure = DetailsDisclosure(summary=self.tr("Metadata sources and index status"), parent=self)
+        self.discovery_disclosure.setObjectName("applicationDiscoveryDisclosure")
+        panel = QWidget(self)
+        panel_layout = QVBoxLayout(panel)
+        panel_layout.setContentsMargins(0, 4, 0, 4)
+        panel_layout.setSpacing(6)
+        self.discovery_status = QLabel(self.tr("Recommended applications are shown. The local metadata index has not been checked."))
+        self.discovery_status.setWordWrap(True)
+        self.discovery_status.setObjectName("applicationDiscoveryStatus")
+        panel_layout.addWidget(self.discovery_status)
         downloads = QHBoxLayout()
+        downloads.setContentsMargins(0, 0, 0, 0)
+        downloads.setSpacing(8)
         self.discovery_refresh_target = QComboBox()
         self.discovery_refresh_target.setAccessibleName(self.tr("Metadata source or catalog package"))
         self.discovery_refresh_target.setToolTip(self.tr("RPM application catalogs are packages. Their installation or update requires a separate transaction review; RPM Fusion catalogs require the corresponding source."))
@@ -48,7 +61,9 @@ class ApplicationDiscoveryMixin:
         self.discovery_refresh_target.currentIndexChanged.connect(self._metadata_target_changed)
         self.discovery_download.clicked.connect(self._review_metadata_download)
         downloads.addWidget(self.discovery_download)
-        self.intro.body.addLayout(downloads)
+        panel_layout.addLayout(downloads)
+        self.discovery_disclosure.add_widget(panel)
+        self.intro.add_widget(self.discovery_disclosure)
 
     def _metadata_target_changed(self: Any) -> None:
         target = self.discovery_refresh_target.currentData()

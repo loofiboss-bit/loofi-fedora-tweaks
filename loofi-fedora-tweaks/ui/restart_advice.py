@@ -1,6 +1,6 @@
 """Manual restart advice using the existing cancellable operation adapter."""
 from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtWidgets import QLabel, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from services.software.restart_advice import RestartAdvice, RestartAdviceService
 from ui.components import Card, PrimaryButton, SecondaryButton
@@ -17,16 +17,22 @@ class RestartAdviceCard(Card):
         self.setObjectName("restartAdviceCard")
         self.service = service or RestartAdviceService()
         self._accept_results = True
+        action_row = QHBoxLayout()
+        action_row.setContentsMargins(0, 2, 0, 2)
+        action_row.setSpacing(8)
         self.check_button = PrimaryButton(self.tr("Check restart advice"))
         self.check_button.clicked.connect(self.check)
-        self.add_widget(self.check_button)
+        action_row.addWidget(self.check_button)
         self.cancel_button = SecondaryButton(self.tr("Cancel check"))
         self.cancel_button.clicked.connect(self.request_stop)
         self.cancel_button.setEnabled(False)
-        self.add_widget(self.cancel_button)
+        action_row.addWidget(self.cancel_button)
+        action_row.addStretch(1)
+        self.body.addLayout(action_row)
         self.details = QLabel()
         self.details.setWordWrap(True)
         self.details.setTextFormat(Qt.TextFormat.PlainText)
+        self.details.setProperty("supportingText", True)
         self.add_widget(self.details)
         self._adapter = OperationControllerQtAdapter(parent=self)
         self._adapter.finished.connect(self._completed)

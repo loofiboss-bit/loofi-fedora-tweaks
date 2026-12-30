@@ -80,6 +80,7 @@ class SystemCheckTab(QWidget, PluginInterface):
         self.scaffold = PageScaffold(
             self.tr("System Check"),
             self.tr("Current findings, saved checks, before/after history, and supporting metrics."),
+            fluid=True,
         )
         root.addWidget(self.scaffold)
 

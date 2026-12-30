@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 from PyQt6.QtCore import Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QLabel, QWidget
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QLabel, QWidget
 
 from core.fedora_release_policy import FEDORA_RELEASE_POLICY
 from services.software.upgrade_preparation import UpgradePreparationReport, UpgradePreparationService
@@ -41,6 +41,9 @@ class UpgradePreparationCard(Card):
         except (OSError, RuntimeError, TypeError, ValueError):
             self._checklist = UpgradePreparationChecklist()
             self._checklist_store_error = "Saved checklist data could not be read safely."
+        check_row = QHBoxLayout()
+        check_row.setContentsMargins(0, 2, 0, 2)
+        check_row.setSpacing(8)
         self.target = QComboBox()
         self.target.setAccessibleName(self.tr("Target Fedora release"))
         for value in FEDORA_RELEASE_POLICY.action_targets:
@@ -48,17 +51,20 @@ class UpgradePreparationCard(Card):
         target_index = self.target.findData(self._checklist.target)
         if target_index >= 0:
             self.target.setCurrentIndex(target_index)
-        self.add_widget(self.target)
+        check_row.addWidget(self.target)
         self.check_button = PrimaryButton(self.tr("Check local preparation"))
         self.check_button.clicked.connect(self.check)
-        self.add_widget(self.check_button)
+        check_row.addWidget(self.check_button)
         self.cancel_button = SecondaryButton(self.tr("Cancel check"))
         self.cancel_button.clicked.connect(self.request_stop)
         self.cancel_button.setEnabled(False)
-        self.add_widget(self.cancel_button)
+        check_row.addWidget(self.cancel_button)
+        check_row.addStretch(1)
+        self.body.addLayout(check_row)
         self.details = QLabel(self.tr("Not checked. These observations do not predict the next release transaction."))
         self.details.setWordWrap(True)
         self.details.setTextFormat(Qt.TextFormat.PlainText)
+        self.details.setProperty("supportingText", True)
         self.add_widget(self.details)
         self.backup_files = QCheckBox(self.tr("I have backed up my important files."))
         self.backup_files.setChecked(self._checklist.backup_files_confirmed)
@@ -68,21 +74,29 @@ class UpgradePreparationCard(Card):
         self.backup_recovery.setAccessibleName(self.tr("I have checked how to recover and access my backup"))
         self.add_widget(self.backup_files)
         self.add_widget(self.backup_recovery)
-        self.add_widget(QLabel(self.tr("Manual checklist only. Loofi has not verified a backup.")))
+        manual_note = QLabel(self.tr("Manual checklist only. Loofi has not verified a backup."))
+        manual_note.setProperty("supportingText", True)
+        self.add_widget(manual_note)
         self.checklist_status = QLabel()
         self.checklist_status.setWordWrap(True)
         self.checklist_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.checklist_status.setProperty("supportingText", True)
         self.add_widget(self.checklist_status)
+        links_row = QHBoxLayout()
+        links_row.setContentsMargins(0, 4, 0, 0)
+        links_row.setSpacing(8)
         self.blueprint_button = SecondaryButton(self.tr("Open My Fedora configuration"))
         self.blueprint_button.setAccessibleName(
             self.tr("Open My Fedora configuration to save or compare apps and settings")
         )
         self.blueprint_button.clicked.connect(lambda: self.routeRequested.emit("setup", {}))
-        self.add_widget(self.blueprint_button)
+        links_row.addWidget(self.blueprint_button)
         self.docs_button = SecondaryButton(self.tr("Open official upgrade instructions"))
         self.docs_button.setEnabled(False)
         self.docs_button.clicked.connect(self.open_documentation)
-        self.add_widget(self.docs_button)
+        links_row.addWidget(self.docs_button)
+        links_row.addStretch(1)
+        self.body.addLayout(links_row)
         self._adapter = OperationControllerQtAdapter(parent=self)
         self._adapter.finished.connect(self._completed)
         self._adapter.failed.connect(self._failed)
