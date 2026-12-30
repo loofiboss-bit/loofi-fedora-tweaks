@@ -23,6 +23,22 @@
   <img src="docs/images/control-center/overview-dark-1280x800.png" alt="Loofi Fedora Tweaks — Overview" width="900"/>
 </p>
 
+## Product Film
+
+<p align="center">
+  <a href="https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/download/v39.2.0/harmony-hero-16x9-1080p60-hq.mp4">
+    <img src="docs/images/harmony-product-preview.webp" alt="Harmony — Calm Control for Fedora (Click to watch full 1080p60 product film)" width="900"/>
+  </a>
+</p>
+
+<p align="center">
+  <strong>Harmony — Calm Control for Fedora (v39.2.0 Launch Film, 82.5 s)</strong><br/>
+  <a href="https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/download/v39.2.0/harmony-hero-16x9-1080p60-hq.mp4">Watch 1080p60 HQ Master (90.2 MB)</a> •
+  <a href="https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/download/v39.2.0/harmony-hero-github-readme-under10mb.mp4">Compact 720p30 (9.0 MiB)</a> •
+  <a href="https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/download/v39.2.0/Harmony.en.srt">English Subtitles</a> •
+  <a href="https://github.com/loofiboss-bit/loofi-fedora-tweaks/releases/download/v39.2.0/Harmony.sv.srt">Svenska undertexter</a>
+</p>
+
 ## What it does
 
 Loofi Fedora Tweaks is a native PyQt6 control center and read-first CLI for
